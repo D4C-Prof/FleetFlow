@@ -4,6 +4,7 @@ import lockin.fleetflow.users.domain.Role;
 import lockin.fleetflow.users.domain.User;
 import lockin.fleetflow.users.dto.UserDTO;
 import lockin.fleetflow.users.dto.UserRequest;
+import lockin.fleetflow.users.exception.DuplicateEmailException;
 import lockin.fleetflow.users.exception.ResourceNotFoundException;
 import lockin.fleetflow.users.repository.IUserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,9 @@ public class UserServiceImpl implements IUserService {
 
     @Override
     public UserDTO create(UserRequest request) {
+        if (userRepository.existsByEmailIgnoreCase(request.email())) {
+            throw new DuplicateEmailException(request.email());
+        }
         User user = User.builder()
                 .firstName(request.firstName())
                 .lastName(request.lastName())
@@ -48,6 +52,9 @@ public class UserServiceImpl implements IUserService {
     @Override
     public UserDTO update(UUID id, UserRequest request) {
         User user = getUser(id);
+        if (userRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), id)) {
+            throw new DuplicateEmailException(request.email());
+        }
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
         user.setEmail(request.email());
@@ -70,6 +77,6 @@ public class UserServiceImpl implements IUserService {
 
     private User getUser(UUID id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : " + id));
     }
 }

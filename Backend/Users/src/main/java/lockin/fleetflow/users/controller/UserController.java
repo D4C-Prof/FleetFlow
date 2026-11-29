@@ -2,6 +2,7 @@ package lockin.fleetflow.users.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lockin.fleetflow.users.domain.Role;
 import lockin.fleetflow.users.dto.UserDTO;
 import lockin.fleetflow.users.dto.UserRequest;
@@ -24,7 +25,7 @@ public class UserController {
     @Operation(summary = "Create a user")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserDTO create(@RequestBody UserRequest request) {
+    public UserDTO create(@Valid @RequestBody UserRequest request) {
         return userService.create(request);
     }
 
@@ -42,7 +43,7 @@ public class UserController {
 
     @Operation(summary = "Update a user, including the role")
     @PutMapping("/{id}")
-    public UserDTO update(@PathVariable UUID id, @RequestBody UserRequest request) {
+    public UserDTO update(@PathVariable UUID id, @Valid @RequestBody UserRequest request) {
         return userService.update(id, request);
     }
 
