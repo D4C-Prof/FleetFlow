@@ -1,5 +1,6 @@
 package lockin.fleetflow.drivers.service;
 
+import lockin.fleetflow.drivers.client.IUsersClient;
 import lockin.fleetflow.drivers.domain.DriverAssignment;
 import lockin.fleetflow.drivers.dto.AssignmentDTO;
 import lockin.fleetflow.drivers.dto.IMapper;
@@ -9,12 +10,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AssignmentServiceImpl implements IAssignmentService{
     private final IMapper map;
     private final IAssignmentRepsitory assRepo;
+    private final IUsersClient iuc;
 
     @Override
     public AssignmentDTO create(AssignmentDTO assignmentDTO) {
@@ -47,4 +50,19 @@ public class AssignmentServiceImpl implements IAssignmentService{
 
     @Override
     public void deleteById(long id) {assRepo.deleteById(id);}
+
+
+    public AssignmentDTO createForDriverHeeHee(UUID idDriver, AssignmentDTO assDTO){
+
+        assDTO.setIdDriver(idDriver);
+        DriverAssignment driAss= map.toEntity(assDTO);
+        return map.toDTO(assRepo.save(driAss));
+    }
+    @Override
+    public AssignmentDTO createForDriver(AssignmentDTO assDTO){
+
+        assDTO.setIdDriver(iuc.findAll().getFirst().id());
+        DriverAssignment driAss= map.toEntity(assDTO);
+        return map.toDTO(assRepo.save(driAss));
+    }
 }
