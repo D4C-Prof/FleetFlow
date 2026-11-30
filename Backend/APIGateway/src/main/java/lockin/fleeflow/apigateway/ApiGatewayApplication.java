@@ -20,6 +20,7 @@ public class ApiGatewayApplication {
     {
         return b.routes()
                 .route("drivers", r -> r.path("/drivers/**").uri("lb://drivers"))
+                .route("users", r -> r.path("/api/users/**").uri("lb://users"))
                 .build();
     }
 }
