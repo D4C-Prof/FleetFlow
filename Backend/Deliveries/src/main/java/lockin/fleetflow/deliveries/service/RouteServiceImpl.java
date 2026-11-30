@@ -1,5 +1,6 @@
 package lockin.fleetflow.deliveries.service;
 
+import lockin.fleetflow.deliveries.client.ExternalServices;
 import lockin.fleetflow.deliveries.domain.Delivery;
 import lockin.fleetflow.deliveries.domain.DeliveryRoute;
 import lockin.fleetflow.deliveries.domain.RouteStatus;
@@ -22,6 +23,7 @@ public class RouteServiceImpl implements IRouteService {
 
     private final IMapper map;
     private final IDeliveryRouteRepository routeRepo;
+    private final ExternalServices external;
 
     @Override
     public RouteDTO createRoute(RouteDTO dto) {
@@ -61,6 +63,7 @@ public class RouteServiceImpl implements IRouteService {
     @Override
     public DeliveryDTO addDelivery(UUID routeId, AddDeliveryRequest request) {
         DeliveryRoute route = getOrThrow(routeId);
+        external.assertOrderUsable(request.orderId()); // MS1: order exists and is not cancelled/delivered
         Delivery delivery = route.addDelivery(request.orderId(), request.deliveryAddress());
         routeRepo.flush(); // cascade-persist the new delivery so it gets its id
         return map.toDTO(delivery);
@@ -85,9 +88,10 @@ public class RouteServiceImpl implements IRouteService {
     }
 
     @Override
-    public RouteDTO assignRoute(UUID routeId, UUID driverId, UUID vehicleId) {
-        // TODO phase (e): check driver (MS4) and vehicle (MS3) availability through the clients
+    public RouteDTO assignRoute(UUID routeId, Long driverId, String vehicleId) {
         DeliveryRoute route = getOrThrow(routeId);
+        external.assertDriverHasActiveAssignment(driverId); // MS4
+        external.assertVehicleAvailable(vehicleId);          // MS3
         route.assign(driverId, vehicleId);
         return map.toDTO(route);
     }

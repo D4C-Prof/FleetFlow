@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Full lifecycle through the services against the real database (exercises JPA mappings and queries). */
 @SpringBootTest
+@ActiveProfiles("test")
 class LifecycleIntegrationTest {
 
     @Autowired IRouteService routes;
@@ -45,8 +47,8 @@ class LifecycleIntegrationTest {
         dto.setScheduledDate(LocalDateTime.now().plusDays(1));
         routeId = routes.createRoute(dto).getId();
 
-        DeliveryDTO sfax = routes.addDelivery(routeId, new AddDeliveryRequest(UUID.randomUUID(), addr(34.7406, 10.7603)));
-        DeliveryDTO bizerte = routes.addDelivery(routeId, new AddDeliveryRequest(UUID.randomUUID(), addr(37.2744, 9.8739)));
+        DeliveryDTO sfax = routes.addDelivery(routeId, new AddDeliveryRequest(System.nanoTime(), addr(34.7406, 10.7603)));
+        DeliveryDTO bizerte = routes.addDelivery(routeId, new AddDeliveryRequest(System.nanoTime(), addr(37.2744, 9.8739)));
         assertNotNull(sfax.id());
         assertEquals(2, routes.getDeliveries(routeId).size());
 
@@ -54,14 +56,14 @@ class LifecycleIntegrationTest {
         assertEquals(bizerte.id(), optimized.getDeliveries().get(0).id());
         assertTrue(optimized.getEstimatedDistance() > 0);
 
-        UUID driver = UUID.randomUUID();
+        Long driver = 7L;
         assertThrows(BusinessRuleException.class, () -> routes.startRoute(routeId)); // nobody assigned
-        routes.assignRoute(routeId, driver, UUID.randomUUID());
+        routes.assignRoute(routeId, driver, "veh-1");
         assertEquals(RouteStatus.IN_PROGRESS, routes.startRoute(routeId).getStatus());
 
         // only the assigned driver may act
         assertThrows(ForbiddenOperationException.class,
-                () -> deliveries.updateDeliveryStatus(bizerte.id(), UUID.randomUUID(), DeliveryStatus.IN_PROGRESS));
+                () -> deliveries.updateDeliveryStatus(bizerte.id(), 99L, DeliveryStatus.IN_PROGRESS));
         // no skipping a step
         assertThrows(BusinessRuleException.class,
                 () -> deliveries.updateDeliveryStatus(bizerte.id(), driver, DeliveryStatus.DELIVERED));

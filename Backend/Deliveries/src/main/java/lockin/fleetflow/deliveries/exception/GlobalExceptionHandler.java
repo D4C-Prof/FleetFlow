@@ -30,6 +30,11 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(ExternalServiceException.class)
+    public ProblemDetail externalService(ExternalServiceException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail invalidBody(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new LinkedHashMap<>();

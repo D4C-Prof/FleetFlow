@@ -26,7 +26,7 @@ public class Delivery {
 
     // id of the order in MS1: no cross-service foreign key
     @Column(nullable = false)
-    private UUID orderId;
+    private Long orderId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "route_id")
@@ -59,7 +59,7 @@ public class Delivery {
     private List<Incident> incidents = new ArrayList<>();
 
     // package-private: only DeliveryRoute.addDelivery creates deliveries
-    Delivery(DeliveryRoute route, UUID orderId, Address deliveryAddress, int sequenceNumber) {
+    Delivery(DeliveryRoute route, Long orderId, Address deliveryAddress, int sequenceNumber) {
         this.route = route;
         this.orderId = orderId;
         this.deliveryAddress = deliveryAddress;
@@ -97,7 +97,7 @@ public class Delivery {
         advanceTo(DeliveryStatus.FAILED);
     }
 
-    public void reportIncident(IncidentType type, String description, UUID reportedBy) {
+    public void reportIncident(IncidentType type, String description, Long reportedBy) {
         route.assertInProgress();
         incidents.add(new Incident(type, description, reportedBy));
     }

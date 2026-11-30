@@ -28,9 +28,9 @@ public class Incident {
     private LocalDateTime reportedAt;
 
     // the driver (MS6 user) who reported it; plain id, no cross-service foreign key
-    private UUID reportedBy;
+    private Long reportedBy;
 
-    public Incident(IncidentType type, String description, UUID reportedBy) {
+    public Incident(IncidentType type, String description, Long reportedBy) {
         this.type = type;
         this.description = description;
         this.reportedBy = reportedBy;
