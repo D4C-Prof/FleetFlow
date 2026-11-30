@@ -1,5 +1,13 @@
 package lockin.fleetflow.users.service;
 
+import feign.FeignException;
+import lockin.fleetflow.users.client.DeliveryClient;
+import lockin.fleetflow.users.client.DeliverySummary;
+import lockin.fleetflow.users.exception.ActiveDeliveriesException;
+import lockin.fleetflow.users.exception.RemoteServiceException;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import lockin.fleetflow.users.domain.Role;
 import lockin.fleetflow.users.domain.User;
 import lockin.fleetflow.users.dto.UserDTO;
@@ -30,6 +38,10 @@ class UserServiceImplTest {
     // Fausse base : aucune connexion à PostgreSQL
     @Mock
     private IUserRepository userRepository;
+
+    // Faux service Deliveries
+    @Mock
+    private DeliveryClient deliveryClient;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -75,5 +87,57 @@ class UserServiceImplTest {
         UserDTO result = userService.setActive(id, false);
 
         assertFalse(result.active());
+    }
+
+    @Test
+    void deactivateFailsWhenDriverHasUnfinishedDeliveries() {
+        User driver = existingDriver();
+        when(deliveryClient.findByDriver(driver.getId()))
+                .thenReturn(List.of(new DeliverySummary(UUID.randomUUID(), "IN_PROGRESS")));
+
+        assertThrows(ActiveDeliveriesException.class, () -> userService.setActive(driver.getId(), false));
+
+        assertTrue(driver.isActive());
+    }
+
+    @Test
+    void deactivateFailsWhenDeliveriesServiceIsDown() {
+        User driver = existingDriver();
+        when(deliveryClient.findByDriver(driver.getId())).thenThrow(mock(FeignException.class));
+
+        assertThrows(RemoteServiceException.class, () -> userService.setActive(driver.getId(), false));
+
+        assertTrue(driver.isActive());
+    }
+
+    @Test
+    void deleteIsAllowedWhenAllDeliveriesAreFinished() {
+        User driver = existingDriver();
+        when(deliveryClient.findByDriver(driver.getId()))
+                .thenReturn(List.of(new DeliverySummary(UUID.randomUUID(), "DELIVERED")));
+
+        userService.delete(driver.getId());
+
+        verify(userRepository).delete(driver);
+    }
+
+    @Test
+    void changingDriverRoleFailsWhenDriverHasUnfinishedDeliveries() {
+        User driver = existingDriver();
+        when(deliveryClient.findByDriver(driver.getId()))
+                .thenReturn(List.of(new DeliverySummary(UUID.randomUUID(), "PENDING")));
+        UserRequest toCustomer =
+                new UserRequest("Ali", "Ben Salah", "ali@test.com", "22123456", Role.CUSTOMER);
+
+        assertThrows(ActiveDeliveriesException.class, () -> userService.update(driver.getId(), toCustomer));
+
+        assertEquals(Role.DRIVER, driver.getRole());
+    }
+
+    private User existingDriver() {
+        UUID id = UUID.randomUUID();
+        User driver = User.builder().id(id).role(Role.DRIVER).build();
+        when(userRepository.findById(id)).thenReturn(Optional.of(driver));
+        return driver;
     }
 }
