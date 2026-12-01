@@ -19,8 +19,9 @@ public class ApiGatewayApplication {
     public RouteLocator gatewayRoutes(RouteLocatorBuilder b)
     {
         return b.routes()
-                .route("drivers", r -> r.path("/drivers/**").uri("lb://drivers"))
+                .route("drivers", r -> r.path("/api/drivers/**").uri("lb://drivers"))
                 .route("users", r -> r.path("/api/users/**").uri("lb://users"))
+                .route("Vehicles", r -> r.path( "/vmapi/**").uri("lb://Vehicles"))
                 .build();
     }
 }

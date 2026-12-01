@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class AssignmentHistory {
     @Id
     @GeneratedValue
-    private long idAssHis;
+    private Long idAssHis;
     @Column(nullable = false)
     private LocalDateTime changeDate;
     @Enumerated(EnumType.STRING)
@@ -25,7 +25,7 @@ public class AssignmentHistory {
     @Column(nullable = false)
     private AssignmentStatus newStatus;
     @Column(nullable = false)
-    private long changedBy;
+    private Long changedBy;
     @Column(nullable = true, length = 511)
     private String reason;
     @NonNull
