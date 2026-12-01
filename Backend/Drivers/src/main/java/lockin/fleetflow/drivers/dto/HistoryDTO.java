@@ -23,7 +23,7 @@ public class HistoryDTO
     @NotNull(message = "Please enter new status")
     private AssignmentStatus newStatus;
     @NotNull(message = "Please mention Actor")
-    private long changedBy;
+    private Long changedBy;
     private String reason;
     private AssignmentDTO assignment;
 }

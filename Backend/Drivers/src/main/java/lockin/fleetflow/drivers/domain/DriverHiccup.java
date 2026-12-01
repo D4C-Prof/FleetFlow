@@ -19,7 +19,7 @@ public class DriverHiccup
 {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long idDriHic;
+    private Long idDriHic;
     @Column(nullable = false)
     private Hiccup hiccup;
     @Column(nullable = false)

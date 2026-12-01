@@ -16,11 +16,11 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class HiccupDTO
 {
-    private long idDriHic;
+    private Long idDriHic;
     @NotNull(message = "HiccupType is mandatory")
     private Hiccup hiccup;
     @NotNull(message = "Driver is mandatory")
-    private long idDriver;
+    private Long idDriver;
     @NotNull(message = "Start date is mandatory")
     private LocalDateTime startDate;
     @NotNull(message = "End date is mandatory")
