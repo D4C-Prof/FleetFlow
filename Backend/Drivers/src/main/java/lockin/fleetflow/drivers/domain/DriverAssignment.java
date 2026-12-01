@@ -24,7 +24,7 @@ public class DriverAssignment
     @Column(nullable = false)
     private UUID idDriver;
     @Column(nullable = false)
-    private Long idVehicle;
+    private String idVehicle;
     @Column(nullable = false)
     private LocalDateTime startDate;
     @Column(nullable = false)
