@@ -44,6 +44,16 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
     }
 
+    @ExceptionHandler(ActiveDeliveriesException.class)
+    public ResponseEntity<ApiError> handleActiveDeliveries(ActiveDeliveriesException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(RemoteServiceException.class)
+    public ResponseEntity<ApiError> handleRemoteService(RemoteServiceException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), Map.of());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex) {
         return build(HttpStatus.CONFLICT, "L'opération viole une contrainte de la base de données", Map.of());

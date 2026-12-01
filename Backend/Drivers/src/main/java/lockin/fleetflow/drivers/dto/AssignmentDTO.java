@@ -11,6 +11,7 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -18,11 +19,11 @@ import java.util.List;
 @AllArgsConstructor
 public class AssignmentDTO
 {
-    private long idDriAss;
+    private Long idDriAss;
     @NotNull(message = "Driver is mandatory")
-    private long idDriver;
+    private UUID idDriver;
     @NotNull(message = "Vehicle is mandatory")
-    private long idVehicle;
+    private Long idVehicle;
     @NotNull(message = "Start date is mandatory")
     private LocalDateTime startDate;
     @NotNull(message = "End date is mandatory")

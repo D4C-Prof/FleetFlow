@@ -1,5 +1,10 @@
 package lockin.fleetflow.users.service;
 
+import feign.FeignException;
+import lockin.fleetflow.users.client.DeliveryClient;
+import lockin.fleetflow.users.client.DeliverySummary;
+import lockin.fleetflow.users.exception.ActiveDeliveriesException;
+import lockin.fleetflow.users.exception.RemoteServiceException;
 import lockin.fleetflow.users.domain.Role;
 import lockin.fleetflow.users.domain.User;
 import lockin.fleetflow.users.dto.UserDTO;
@@ -20,6 +25,7 @@ import java.util.UUID;
 public class UserServiceImpl implements IUserService {
 
     private final IUserRepository userRepository;
+    private final DeliveryClient deliveryClient;
 
     @Override
     public UserDTO create(UserRequest request) {
@@ -55,6 +61,10 @@ public class UserServiceImpl implements IUserService {
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), id)) {
             throw new DuplicateEmailException(request.email());
         }
+        // Un chauffeur ne peut pas changer de rôle s'il a encore des livraisons
+        if (request.role() != Role.DRIVER) {
+            checkNoUnfinishedDeliveries(user);
+        }
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
         user.setEmail(request.email());
@@ -66,13 +76,36 @@ public class UserServiceImpl implements IUserService {
     @Override
     public UserDTO setActive(UUID id, boolean active) {
         User user = getUser(id);
+        if (!active) {
+            checkNoUnfinishedDeliveries(user);
+        }
         user.setActive(active);
         return UserDTO.from(user);
     }
 
     @Override
     public void delete(UUID id) {
-        userRepository.delete(getUser(id));
+        User user = getUser(id);
+        checkNoUnfinishedDeliveries(user);
+        userRepository.delete(user);
+    }
+
+    // Appel synchrone vers Deliveries : seuls les chauffeurs sont concernés
+    private void checkNoUnfinishedDeliveries(User user) {
+        if (user.getRole() != Role.DRIVER) {
+            return;
+        }
+        List<DeliverySummary> deliveries;
+        try {
+            deliveries = deliveryClient.findByDriver(user.getId());
+        } catch (FeignException ex) {
+            // Sans réponse de Deliveries, on refuse l'opération par prudence
+            throw new RemoteServiceException(
+                    "Impossible de vérifier les livraisons : le service Deliveries ne répond pas correctement", ex);
+        }
+        if (deliveries.stream().anyMatch(DeliverySummary::isUnfinished)) {
+            throw new ActiveDeliveriesException();
+        }
     }
 
     private User getUser(UUID id) {
