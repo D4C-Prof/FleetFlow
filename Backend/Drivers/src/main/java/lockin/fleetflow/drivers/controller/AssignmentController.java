@@ -35,7 +35,7 @@ public class AssignmentController
     @Operation(summary = "Add an Assignment with a certain Driver")
     @PostMapping("/add/driver")
     @ResponseStatus(HttpStatus.CREATED)
-    public AssignmentDTO addWithDriver(@Valid @RequestBody AssignmentDTO adto){
+    public AssignmentDTO addWithDriver(@RequestBody AssignmentDTO adto){
         return assSer.createForDriver(adto);
     }
 

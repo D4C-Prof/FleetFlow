@@ -16,5 +16,4 @@ public class DriversApplication {
     public static void main(String[] args) {
         SpringApplication.run(DriversApplication.class, args);
     }
-
 }

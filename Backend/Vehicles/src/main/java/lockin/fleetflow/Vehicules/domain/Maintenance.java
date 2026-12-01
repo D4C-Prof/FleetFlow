@@ -28,7 +28,7 @@ import java.util.Date;
         name = "vehicleId_maintenanceDate",
         def = "{'vehicle_id': 1, 'maintenance_date': -1}"
 )
-public class Maintenance {
+public class Maintenance{
 
     @Id
     private String id;

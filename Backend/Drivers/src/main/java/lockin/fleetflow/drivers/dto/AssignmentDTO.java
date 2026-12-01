@@ -20,10 +20,8 @@ import java.util.UUID;
 public class AssignmentDTO
 {
     private Long idDriAss;
-    @NotNull(message = "Driver is mandatory")
     private UUID idDriver;
-    @NotNull(message = "Vehicle is mandatory")
-    private Long idVehicle;
+    private String idVehicle;
     @NotNull(message = "Start date is mandatory")
     private LocalDateTime startDate;
     @NotNull(message = "End date is mandatory")
