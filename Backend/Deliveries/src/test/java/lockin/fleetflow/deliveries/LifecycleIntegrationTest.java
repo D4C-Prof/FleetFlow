@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import lockin.fleetflow.deliveries.event.DeliveryEvents;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -21,8 +24,10 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Full lifecycle through the services against the real database (exercises JPA mappings and queries). */
 @SpringBootTest
 @ActiveProfiles("test")
+@RecordApplicationEvents
 class LifecycleIntegrationTest {
 
+    @Autowired ApplicationEvents events;
     @Autowired IRouteService routes;
     @Autowired IDeliveryService deliveries;
     @Autowired IDeliveryRouteRepository routeRepo;
@@ -95,5 +100,14 @@ class LifecycleIntegrationTest {
         assertThrows(BusinessRuleException.class, () -> routes.cancelRoute(routeId));
         assertThrows(BusinessRuleException.class,
                 () -> deliveries.reportIncident(sfax.id(), driver, IncidentType.OTHER, "late"));
+
+        // integration events raised along the way (rejected actions raise nothing)
+        assertEquals(4, events.stream(DeliveryEvents.DeliveryStatusChanged.class).count());
+        assertEquals(1, events.stream(DeliveryEvents.IncidentReported.class).count());
+        assertEquals(0, events.stream(DeliveryEvents.RouteCancelled.class).count());
+        var completed = events.stream(DeliveryEvents.RouteCompleted.class).toList();
+        assertEquals(1, completed.size());
+        assertEquals(driver, completed.get(0).driverId());
+        assertEquals("veh-1", completed.get(0).vehicleId());
     }
 }
