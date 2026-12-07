@@ -1,4 +1,4 @@
-package lockin.fleetflow.drivers.service;
+package lockin.fleetflow.drivers.service.impl;
 
 import lockin.fleetflow.drivers.client.IUsersClient;
 import lockin.fleetflow.drivers.client.IVehiclesClient;
@@ -9,16 +9,15 @@ import lockin.fleetflow.drivers.dto.VehicleDTO;
 import lockin.fleetflow.drivers.dto.VehicleStatus;
 import lockin.fleetflow.drivers.exception.ResourceNotFoundException;
 import lockin.fleetflow.drivers.repository.IAssignmentRepsitory;
+import lockin.fleetflow.drivers.service.IAssignmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import javax.swing.*;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-public class AssignmentServiceImpl implements IAssignmentService{
+public class AssignmentServiceImpl implements IAssignmentService {
     private final IMapper map;
     private final IAssignmentRepsitory assRepo;
     private final IUsersClient iuc;

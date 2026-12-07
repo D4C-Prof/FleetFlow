@@ -1,4 +1,4 @@
-package lockin.fleetflow.drivers.service;
+package lockin.fleetflow.drivers.service.impl;
 
 import lockin.fleetflow.drivers.domain.AssignmentHistory;
 import lockin.fleetflow.drivers.domain.DriverAssignment;
@@ -7,6 +7,7 @@ import lockin.fleetflow.drivers.dto.IMapper;
 import lockin.fleetflow.drivers.exception.ResourceNotFoundException;
 import lockin.fleetflow.drivers.repository.IAssignmentRepsitory;
 import lockin.fleetflow.drivers.repository.IHistoryRepository;
+import lockin.fleetflow.drivers.service.IHistoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +15,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class HistoryServiceImpl implements IHistoryService{
+public class HistoryServiceImpl implements IHistoryService {
     private final IHistoryRepository hisRepo;
     private final IAssignmentRepsitory assRepo;
     private final IMapper map;
