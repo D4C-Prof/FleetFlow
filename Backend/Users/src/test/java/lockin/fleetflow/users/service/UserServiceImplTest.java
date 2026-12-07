@@ -2,6 +2,8 @@ package lockin.fleetflow.users.service;
 
 import feign.FeignException;
 import lockin.fleetflow.users.client.DeliveryClient;
+import lockin.fleetflow.users.messaging.UserCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import lockin.fleetflow.users.client.DeliverySummary;
 import lockin.fleetflow.users.exception.ActiveDeliveriesException;
 import lockin.fleetflow.users.exception.RemoteServiceException;
@@ -43,6 +45,10 @@ class UserServiceImplTest {
     @Mock
     private DeliveryClient deliveryClient;
 
+    // Faux émetteur d'événements
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -59,6 +65,7 @@ class UserServiceImplTest {
         assertEquals("ali@test.com", result.email());
         assertEquals(Role.DRIVER, result.role());
         verify(userRepository).save(any(User.class));
+        verify(eventPublisher).publishEvent(any(UserCreatedEvent.class));
     }
 
     @Test
