@@ -5,12 +5,15 @@ import lockin.fleetflow.deliveries.domain.Delivery;
 import lockin.fleetflow.deliveries.domain.DeliveryRoute;
 import lockin.fleetflow.deliveries.domain.RouteStatus;
 import lockin.fleetflow.deliveries.dto.*;
+import lockin.fleetflow.deliveries.event.DeliveryEvents;
 import lockin.fleetflow.deliveries.exception.BusinessRuleException;
 import lockin.fleetflow.deliveries.exception.ResourceNotFoundException;
 import lockin.fleetflow.deliveries.repository.IDeliveryRouteRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,6 +27,7 @@ public class RouteServiceImpl implements IRouteService {
     private final IMapper map;
     private final IDeliveryRouteRepository routeRepo;
     private final ExternalServices external;
+    private final ApplicationEventPublisher events;
 
     @Override
     public RouteDTO createRoute(RouteDTO dto) {
@@ -107,6 +111,8 @@ public class RouteServiceImpl implements IRouteService {
     public RouteDTO cancelRoute(UUID routeId) {
         DeliveryRoute route = getOrThrow(routeId);
         route.cancel();
+        events.publishEvent(new DeliveryEvents.RouteCancelled(
+                route.getId(), route.getDriverId(), route.getVehicleId(), Instant.now()));
         return map.toDTO(route);
     }
 
