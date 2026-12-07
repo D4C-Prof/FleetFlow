@@ -115,18 +115,20 @@ class DriverIntegrationServicesTest {
 
     @Test
     void getDriverDashboardAsync_aggregatesDeliveriesRoutesAndStatistics() {
-        RouteDTO r1 = new RouteDTO(UUID.randomUUID(), 5L, "v1", null, LocalDateTime.now(), 12.0, RouteStatus.PLANNED, List.of());
-        RouteDTO r2 = new RouteDTO(UUID.randomUUID(), 9L, "v2", null, LocalDateTime.now(), 25.0, RouteStatus.IN_PROGRESS, List.of());
+        UUID d5 = UUID.randomUUID();
+        UUID d9 = UUID.randomUUID();
+        RouteDTO r1 = new RouteDTO(UUID.randomUUID(), d5, "v1", null, LocalDateTime.now(), 12.0, RouteStatus.PLANNED, List.of());
+        RouteDTO r2 = new RouteDTO(UUID.randomUUID(), d9, "v2", null, LocalDateTime.now(), 25.0, RouteStatus.IN_PROGRESS, List.of());
         DeliveryDTO d1 = new DeliveryDTO(UUID.randomUUID(), r1.id(), 10L, null, 1, DeliveryStatus.DELIVERED, null, null);
         DeliveryStatisticsDTO stats = new DeliveryStatisticsDTO(8, 1, 1);
 
-        when(deliveriesClient.getDriverDeliveries(5L)).thenReturn(List.of(d1));
+        when(deliveriesClient.getDriverDeliveries(d5)).thenReturn(List.of(d1));
         when(routesClient.findAll()).thenReturn(List.of(r1, r2));
-        when(deliveriesClient.getDriverStatistics(5L)).thenReturn(stats);
+        when(deliveriesClient.getDriverStatistics(d5)).thenReturn(stats);
 
-        DriverDeliveryDashboardDTO dashboard = deliveryIntegrationService.getDriverDashboardAsync(5L).join();
+        DriverDeliveryDashboardDTO dashboard = deliveryIntegrationService.getDriverDashboardAsync(d5).join();
 
-        assertEquals(5L, dashboard.driverId());
+        assertEquals(d5, dashboard.driverId());
         assertEquals(1, dashboard.deliveries().size());
         assertEquals(1, dashboard.routes().size());
         assertEquals(8, dashboard.statistics().completedDeliveries());

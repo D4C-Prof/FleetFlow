@@ -1,0 +1,199 @@
+<div class="page-header">
+  <div>
+    <h1>Drivers & Assignments</h1>
+    <p class="page-subtitle">Assignments, driver directory profiles, hiccups, and histories via <span class="mono">/api/drivers</span></p>
+  </div>
+  <button class="btn" (click)="loadAll()">Refresh</button>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn" [class.active]="tab() === 'assignments'" (click)="tab.set('assignments')">Assignments</button>
+  <button class="tab-btn" [class.active]="tab() === 'profiles'" (click)="tab.set('profiles')">Driver Profiles</button>
+  <button class="tab-btn" [class.active]="tab() === 'hiccups'" (click)="tab.set('hiccups')">Driver Hiccups</button>
+  <button class="tab-btn" [class.active]="tab() === 'histories'" (click)="tab.set('histories')">Assignment History</button>
+</div>
+
+@if (tab() === 'assignments') {
+  <section class="card mb-1">
+    <div class="card-title"><span>Assign Driver to Available Vehicle (Validated across Users & Vehicles)</span></div>
+    <form (ngSubmit)="assignValidated()" #aForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Driver (from Users) *</label>
+          <select name="adrv" [(ngModel)]="assignForm.driverId" required>
+            @for (u of driverUsers(); track u.id) {
+              <option [value]="u.id">{{ u.firstName }} {{ u.lastName }} ({{ u.active ? 'Active' : 'Inactive' }})</option>
+            }
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Available Vehicle (from Vehicles) *</label>
+          <select name="aveh" [(ngModel)]="assignForm.vehicleId" required>
+            @for (v of availableVehicles(); track v.id) {
+              <option [value]="v.id">{{ v.registration }} · {{ v.brand }} {{ v.model }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-field"><label>Start Date *</label><input name="ast" type="datetime-local" [(ngModel)]="assignForm.startDate" required /></div>
+        <div class="form-field"><label>End Date *</label><input name="aend" type="datetime-local" [(ngModel)]="assignForm.endDate" required /></div>
+        <div class="form-field">
+          <label>Initial Status</label>
+          <select name="astat" [(ngModel)]="assignForm.status">
+            @for (s of assignmentStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="aForm.invalid">Assign Driver & Vehicle</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <select [(ngModel)]="statusFilter" style="width:190px;">
+        <option value="">All Statuses</option>
+        @for (s of assignmentStatuses; track s) { <option [value]="s">{{ s }}</option> }
+      </select>
+      <button class="btn btn-sm" (click)="loadAssignments()">Filter</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Driver UUID</th><th>Vehicle ID</th><th>Window</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (a of assignments(); track a.idDriAss) {
+            <tr>
+              <td class="mono">#{{ a.idDriAss }}</td>
+              <td class="mono">{{ a.idDriver | slice:0:8 }}…</td>
+              <td class="mono">{{ a.idVehicle }}</td>
+              <td>{{ a.startDate | date:'short' }} → {{ a.endDate | date:'short' }}</td>
+              <td><span class="badge badge-info">{{ a.status }}</span></td>
+              <td class="actions-cell">
+                @if (a.status === 'Active' || a.status === 'Planned') {
+                  <button class="btn btn-sm btn-success" (click)="completeAssignment(a)">Complete</button>
+                  <button class="btn btn-sm btn-warning" (click)="cancelAssignment(a)">Cancel</button>
+                }
+                <button class="btn btn-sm btn-danger" (click)="deleteAssignment(a)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'profiles') {
+  <div class="split-2">
+    <section class="card">
+      <div class="card-title"><span>Drivers Directory (Async from Users)</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Active</th><th>Action</th></tr></thead>
+          <tbody>
+            @for (u of driverUsers(); track u.id) {
+              <tr>
+                <td><strong>{{ u.firstName }} {{ u.lastName }}</strong></td>
+                <td>{{ u.email }}</td>
+                <td><span class="badge" [class.badge-success]="u.active" [class.badge-danger]="!u.active">{{ u.active ? 'Active' : 'Inactive' }}</span></td>
+                <td><button class="btn btn-sm btn-primary" (click)="viewProfile(u.id)">View Profile</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><span>Driver Profile & Assignment History</span></div>
+      @if (!selectedProfile()) {
+        <div class="empty-state">Select a driver to inspect their profile.</div>
+      } @else {
+        <div class="mb-1">
+          <strong>{{ selectedProfile()!.user.firstName }} {{ selectedProfile()!.user.lastName }}</strong>
+          <div class="mono" style="color:var(--ff-text-muted);">{{ selectedProfile()!.user.id }}</div>
+          <div>{{ selectedProfile()!.user.email }} · {{ selectedProfile()!.user.phone || 'No phone' }}</div>
+        </div>
+        <h4 style="font-size:0.85rem; margin-bottom:0.5rem;">Assignments ({{ selectedProfile()!.assignments.length }})</h4>
+        @for (a of selectedProfile()!.assignments; track a.idDriAss) {
+          <div style="padding:0.5rem; border-top:1px solid var(--ff-border); display:flex; justify-content:space-between;">
+            <span>Vehicle <span class="mono">{{ a.idVehicle }}</span></span>
+            <span class="badge badge-info">{{ a.status }}</span>
+          </div>
+        }
+      }
+    </section>
+  </div>
+}
+
+@if (tab() === 'hiccups') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingHiccupId() ? 'Edit Driver Hiccup' : 'Log Driver Hiccup' }}</span>
+      @if (editingHiccupId()) { <button class="btn btn-sm" (click)="cancelHiccupEdit()">Cancel</button> }
+    </div>
+    <form (ngSubmit)="submitHiccup()" #hForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Type *</label>
+          <select name="htype" [(ngModel)]="hiccupForm.hiccup" required>
+            @for (t of hiccupTypes; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+        </div>
+        <div class="form-field"><label>Driver Numeric ID *</label><input name="hdid" type="number" [(ngModel)]="hiccupForm.idDriver" required /></div>
+        <div class="form-field"><label>Start Date *</label><input name="hst" type="datetime-local" [(ngModel)]="hiccupForm.startDate" required /></div>
+        <div class="form-field"><label>End Date *</label><input name="hend" type="datetime-local" [(ngModel)]="hiccupForm.endDate" required /></div>
+        <div class="form-field"><label>Reason</label><input name="hreas" [(ngModel)]="hiccupForm.reason" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="hForm.invalid">Save Hiccup</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Driver</th><th>Type</th><th>Start</th><th>End</th><th>Reason</th><th>Actions</th></tr></thead>
+        <tbody>
+          @for (h of hiccups(); track h.idDriHic) {
+            <tr>
+              <td class="mono">#{{ h.idDriHic }}</td>
+              <td>{{ h.idDriver }}</td>
+              <td><span class="badge badge-warning">{{ h.hiccup }}</span></td>
+              <td>{{ h.startDate | date:'short' }}</td>
+              <td>{{ h.endDate | date:'short' }}</td>
+              <td>{{ h.reason || '—' }}</td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="editHiccup(h)">Edit</button>
+                <button class="btn btn-sm btn-danger" (click)="deleteHiccup(h)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'histories') {
+  <section class="card">
+    <div class="card-title"><span>Assignment Status Histories</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Date</th><th>Transition</th><th>Changed By</th><th>Reason</th><th>Action</th></tr></thead>
+        <tbody>
+          @for (h of histories(); track h.idAssHis) {
+            <tr>
+              <td class="mono">#{{ h.idAssHis }}</td>
+              <td>{{ h.changeDate | date:'short' }}</td>
+              <td>{{ h.previousStatus }} → <strong>{{ h.newStatus }}</strong></td>
+              <td>{{ h.changedBy }}</td>
+              <td>{{ h.reason || '—' }}</td>
+              <td><button class="btn btn-sm btn-danger" (click)="deleteHistory(h)">Delete</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

@@ -1,0 +1,264 @@
+<div class="page-header">
+  <div>
+    <h1>Storage & Warehouses</h1>
+    <p class="page-subtitle">Warehouses, storage bays, package allocations, and audit logs (<span class="mono">/api/warehouses</span>, <span class="mono">/bays</span>, <span class="mono">/allocations</span>, <span class="mono">/audit-logs</span>)</p>
+  </div>
+  <button class="btn" (click)="loadAll()">Refresh All</button>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn" [class.active]="tab() === 'warehouses'" (click)="tab.set('warehouses')">Warehouses</button>
+  <button class="tab-btn" [class.active]="tab() === 'bays'" (click)="tab.set('bays')">Storage Bays</button>
+  <button class="tab-btn" [class.active]="tab() === 'allocations'" (click)="tab.set('allocations')">Package Allocations</button>
+  <button class="tab-btn" [class.active]="tab() === 'audit'" (click)="tab.set('audit')">Audit Logs</button>
+</div>
+
+@if (tab() === 'warehouses') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingWarehouseId() ? 'Edit Warehouse' : 'Add Warehouse' }}</span>
+      @if (editingWarehouseId()) {
+        <button class="btn btn-sm" (click)="cancelWarehouseEdit()">Cancel</button>
+      }
+    </div>
+    <form (ngSubmit)="submitWarehouse()" #whForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field"><label>Name *</label><input name="wname" [(ngModel)]="warehouseForm.name" required /></div>
+        <div class="form-field"><label>Address *</label><input name="waddr" [(ngModel)]="warehouseForm.address" required /></div>
+        <div class="form-field"><label>City *</label><input name="wcity" [(ngModel)]="warehouseForm.city" required /></div>
+        <div class="form-field"><label>Capacity *</label><input name="wcap" type="number" step="0.01" min="0.01" [(ngModel)]="warehouseForm.capacity" required /></div>
+        <div class="form-field">
+          <label>Status</label>
+          <select name="wstat" [(ngModel)]="warehouseForm.status">
+            @for (s of warehouseStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+        <div class="form-field"><label>Performed By (User ID)</label><input name="wby" type="number" [(ngModel)]="warehouseForm.performedBy" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="whForm.invalid">
+        {{ editingWarehouseId() ? 'Update Warehouse' : 'Create Warehouse' }}
+      </button>
+    </form>
+  </section>
+
+  @if (capacities().length) {
+    <div class="grid-stats">
+      @for (c of capacities(); track c.warehouseId) {
+        <div class="stat-card">
+          <div class="stat-label">{{ c.warehouseName }} ({{ c.warehouseStatus }})</div>
+          <div class="stat-value">{{ c.occupancyRatePercent }}%</div>
+          <div class="progress-bar mt-1"><div class="progress-fill" [style.width.%]="c.occupancyRatePercent"></div></div>
+          <div class="stat-sub">Occupied {{ c.occupiedCapacity }} / {{ c.totalCapacity }} · Bays: {{ c.totalBays }}</div>
+        </div>
+      }
+    </div>
+  }
+
+  <section class="card">
+    <div class="toolbar">
+      <input [(ngModel)]="cityFilter" placeholder="Filter by city" style="width:180px;" />
+      <select [(ngModel)]="statusFilter" style="width:160px;">
+        <option value="">All Statuses</option>
+        @for (s of warehouseStatuses; track s) { <option [value]="s">{{ s }}</option> }
+      </select>
+      <button class="btn btn-sm" (click)="loadWarehouses()">Apply Filter</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Name</th><th>City</th><th>Address</th><th>Capacity</th><th>Occupied / Available</th><th>Bays</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (w of warehouses(); track w.id) {
+            <tr>
+              <td class="mono">#{{ w.id }}</td>
+              <td><strong>{{ w.name }}</strong></td>
+              <td>{{ w.city }}</td>
+              <td>{{ w.address }}</td>
+              <td>{{ w.capacity }}</td>
+              <td>{{ w.occupiedCapacity || 0 }} / {{ w.availableCapacity ?? w.capacity }}</td>
+              <td>{{ w.bayCount || 0 }}</td>
+              <td><span class="badge badge-info">{{ w.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="editWarehouse(w)">Edit</button>
+                <button class="btn btn-sm btn-danger" (click)="deleteWarehouse(w)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'bays') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingBayId() ? 'Edit Storage Bay' : 'Add Storage Bay' }}</span>
+      @if (editingBayId()) { <button class="btn btn-sm" (click)="cancelBayEdit()">Cancel</button> }
+    </div>
+    <form (ngSubmit)="submitBay()" #bForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field"><label>Bay Code *</label><input name="bcode" [(ngModel)]="bayForm.bayCode" required placeholder="BAY-A1" /></div>
+        <div class="form-field"><label>Capacity *</label><input name="bcap" type="number" step="0.01" min="0.01" [(ngModel)]="bayForm.capacity" required /></div>
+        <div class="form-field">
+          <label>Warehouse *</label>
+          <select name="bwh" [(ngModel)]="bayForm.warehouseId" required>
+            @for (w of warehouses(); track w.id) { <option [value]="w.id">{{ w.name }} (#{{ w.id }})</option> }
+          </select>
+        </div>
+        <div class="form-field"><label>Performed By</label><input name="bby" type="number" [(ngModel)]="bayForm.performedBy" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="bForm.invalid">
+        {{ editingBayId() ? 'Update Bay' : 'Create Bay' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <select [(ngModel)]="bayWarehouseFilter" style="width:220px;">
+        <option value="">All Warehouses</option>
+        @for (w of warehouses(); track w.id) { <option [value]="w.id">{{ w.name }} (#{{ w.id }})</option> }
+      </select>
+      <button class="btn btn-sm" (click)="loadBays()">Filter</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Code</th><th>Warehouse</th><th>Capacity</th><th>Occupied</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (b of bays(); track b.id) {
+            <tr>
+              <td class="mono">#{{ b.id }}</td>
+              <td><strong>{{ b.bayCode }}</strong></td>
+              <td>{{ b.warehouseName || ('#' + b.warehouseId) }}</td>
+              <td>{{ b.capacity }}</td>
+              <td>{{ b.occupiedCapacity || 0 }}</td>
+              <td><span class="badge badge-info">{{ b.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="editBay(b)">Edit</button>
+                @if (b.status !== 'Unavailable') {
+                  <button class="btn btn-sm btn-warning" (click)="changeBayStatus(b, 'Unavailable')">Disable</button>
+                } @else {
+                  <button class="btn btn-sm btn-success" (click)="changeBayStatus(b, 'Available')">Restore</button>
+                }
+                <button class="btn btn-sm btn-danger" (click)="deleteBay(b)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'allocations') {
+  <div class="split-2 mb-1">
+    <section class="card">
+      <div class="card-title"><span>Allocate Package to Bay</span></div>
+      <form (ngSubmit)="allocatePackage()" #alForm="ngForm">
+        <div class="form-grid">
+          <div class="form-field"><label>Package ID *</label><input name="apid" type="number" [(ngModel)]="allocForm.idPackage" required /></div>
+          <div class="form-field"><label>Package Barcode</label><input name="apbc" [(ngModel)]="allocForm.packageBarcode" placeholder="PKG-..." /></div>
+          <div class="form-field">
+            <label>Storage Bay *</label>
+            <select name="apbay" [(ngModel)]="allocForm.storageBayId" required>
+              @for (b of bays(); track b.id) { <option [value]="b.id">{{ b.bayCode }} ({{ b.warehouseName }} · avail {{ b.availableCapacity ?? b.capacity }})</option> }
+            </select>
+          </div>
+          <div class="form-field"><label>Occupied Volume *</label><input name="apvol" type="number" step="0.01" min="0.01" [(ngModel)]="allocForm.occupiedVolume" required /></div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-1" [disabled]="alForm.invalid">Allocate Package</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><span>Quick Release by Package ID</span></div>
+      <div class="toolbar">
+        <input [(ngModel)]="releasePkgId" type="number" placeholder="Package ID" style="flex:1;" />
+        <button class="btn btn-warning" (click)="releaseByPackage()">Release Package</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="toolbar" style="justify-content:space-between;">
+      <h3 style="font-size:1rem;">Allocations ({{ allocations().length }})</h3>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="btn btn-sm" [class.btn-primary]="activeAllocationsOnly()" (click)="toggleActiveAllocations(true)">Active Only</button>
+        <button class="btn btn-sm" [class.btn-primary]="!activeAllocationsOnly()" (click)="toggleActiveAllocations(false)">All History</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Package</th><th>Bay</th><th>Warehouse</th><th>Volume</th><th>Allocated</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          @for (a of allocations(); track a.id) {
+            <tr>
+              <td class="mono">#{{ a.id }}</td>
+              <td>#{{ a.idPackage }} <span class="mono">{{ a.packageBarcode || '' }}</span></td>
+              <td>{{ a.bayCode || ('#' + a.storageBayId) }}</td>
+              <td>{{ a.warehouseName || ('#' + a.warehouseId) }}</td>
+              <td>{{ a.occupiedVolume }}</td>
+              <td>{{ a.allocatedAt | date:'short' }}</td>
+              <td>
+                <span class="badge" [class.badge-success]="a.active" [class.badge-info]="!a.active">
+                  {{ a.active ? 'Active' : 'Released' }}
+                </span>
+              </td>
+              <td>
+                @if (a.active) {
+                  <button class="btn btn-sm btn-warning" (click)="releaseAllocation(a.id)">Release</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'audit') {
+  <section class="card">
+    <div class="toolbar">
+      <select [(ngModel)]="auditWarehouseFilter" style="width:210px;">
+        <option value="">All Warehouses</option>
+        @for (w of warehouses(); track w.id) { <option [value]="w.id">{{ w.name }}</option> }
+      </select>
+      <select [(ngModel)]="auditActionFilter" style="width:210px;">
+        <option value="">All Actions</option>
+        @for (act of auditActions; track act) { <option [value]="act">{{ act }}</option> }
+      </select>
+      <button class="btn btn-sm" (click)="loadAuditLogs()">Filter Logs</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Action</th><th>Entity</th><th>State Change</th><th>Warehouse</th><th>By</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+          @for (log of auditLogs(); track log.id) {
+            <tr>
+              <td>{{ log.timestamp | date:'short' }}</td>
+              <td><span class="badge badge-purple">{{ log.action }}</span></td>
+              <td>{{ log.entityType }} #{{ log.entityId }}</td>
+              <td>{{ log.previousState || '—' }} → {{ log.newState || '—' }}</td>
+              <td>{{ log.warehouseId || '—' }}</td>
+              <td>{{ log.performedBy }}</td>
+              <td>{{ log.details }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

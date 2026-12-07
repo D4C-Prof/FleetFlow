@@ -29,28 +29,28 @@ public class DeliveryIntegrationServiceImpl implements IDeliveryIntegrationServi
     private final Executor driversTaskExecutor;
 
     @Override
-    public List<DeliveryDTO> getDriverDeliveries(Long driverId) {
+    public List<DeliveryDTO> getDriverDeliveries(UUID driverId) {
         return remoteCaller.call("Deliveries", "Deliveries for driver " + driverId,
                 () -> deliveriesClient.getDriverDeliveries(driverId));
     }
 
     @Override
     @Async("driversTaskExecutor")
-    public CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(Long driverId) {
+    public CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(UUID driverId) {
         log.info("[ASYNC] Fetching deliveries for driver {} on thread: {}",
                 driverId, Thread.currentThread().getName());
         return CompletableFuture.completedFuture(getDriverDeliveries(driverId));
     }
 
     @Override
-    public DeliveryStatisticsDTO getDriverStatistics(Long driverId) {
+    public DeliveryStatisticsDTO getDriverStatistics(UUID driverId) {
         return remoteCaller.call("Deliveries", "Statistics for driver " + driverId,
                 () -> deliveriesClient.getDriverStatistics(driverId));
     }
 
     @Override
     @Async("driversTaskExecutor")
-    public CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(Long driverId) {
+    public CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(UUID driverId) {
         log.info("[ASYNC] Fetching statistics for driver {} on thread: {}",
                 driverId, Thread.currentThread().getName());
         return CompletableFuture.completedFuture(getDriverStatistics(driverId));
@@ -58,7 +58,7 @@ public class DeliveryIntegrationServiceImpl implements IDeliveryIntegrationServi
 
     @Override
     @Async("driversTaskExecutor")
-    public CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(Long driverId) {
+    public CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(UUID driverId) {
         log.info("[ASYNC] Aggregating delivery dashboard for driver {} in parallel on thread: {}",
                 driverId, Thread.currentThread().getName());
         CompletableFuture<List<DeliveryDTO>> deliveriesFuture = CompletableFuture.supplyAsync(
@@ -77,13 +77,13 @@ public class DeliveryIntegrationServiceImpl implements IDeliveryIntegrationServi
     }
 
     @Override
-    public DeliveryDTO updateDeliveryStatus(UUID deliveryId, Long driverId, StatusUpdateRequest request) {
+    public DeliveryDTO updateDeliveryStatus(UUID deliveryId, UUID driverId, StatusUpdateRequest request) {
         return remoteCaller.call("Deliveries", "Delivery " + deliveryId,
                 () -> deliveriesClient.updateDeliveryStatus(deliveryId, driverId, request));
     }
 
     @Override
-    public IncidentDTO reportDeliveryIncident(UUID deliveryId, Long driverId, IncidentRequest request) {
+    public IncidentDTO reportDeliveryIncident(UUID deliveryId, UUID driverId, IncidentRequest request) {
         return remoteCaller.call("Deliveries", "Incident for delivery " + deliveryId,
                 () -> deliveriesClient.reportIncident(deliveryId, driverId, request));
     }
@@ -101,7 +101,7 @@ public class DeliveryIntegrationServiceImpl implements IDeliveryIntegrationServi
     }
 
     @Override
-    public List<RouteDTO> getDriverRoutes(Long driverId) {
+    public List<RouteDTO> getDriverRoutes(UUID driverId) {
         List<RouteDTO> allRoutes = remoteCaller.call("Deliveries", "Routes", routesClient::findAll);
         return allRoutes.stream()
                 .filter(route -> driverId.equals(route.driverId()))
@@ -110,7 +110,7 @@ public class DeliveryIntegrationServiceImpl implements IDeliveryIntegrationServi
 
     @Override
     @Async("driversTaskExecutor")
-    public CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(Long driverId) {
+    public CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(UUID driverId) {
         log.info("[ASYNC] Fetching routes for driver {} on thread: {}",
                 driverId, Thread.currentThread().getName());
         return CompletableFuture.completedFuture(getDriverRoutes(driverId));
