@@ -16,21 +16,21 @@ import java.util.UUID;
 public interface IDeliveriesClient {
 
     @GetMapping("/driver/{driverId}")
-    List<DeliveryDTO> getDriverDeliveries(@PathVariable("driverId") Long driverId);
+    List<DeliveryDTO> getDriverDeliveries(@PathVariable("driverId") UUID driverId);
 
     @GetMapping("/statistics")
-    DeliveryStatisticsDTO getDriverStatistics(@RequestParam("driverId") Long driverId);
+    DeliveryStatisticsDTO getDriverStatistics(@RequestParam("driverId") UUID driverId);
 
     @PutMapping("/{id}/status")
     DeliveryDTO updateDeliveryStatus(
             @PathVariable("id") UUID id,
-            @RequestHeader("X-User-Id") Long driverId,
+            @RequestHeader("X-User-Id") UUID driverId,
             @RequestBody StatusUpdateRequest request);
 
     @PostMapping("/{id}/incidents")
     IncidentDTO reportIncident(
             @PathVariable("id") UUID id,
-            @RequestHeader("X-User-Id") Long driverId,
+            @RequestHeader("X-User-Id") UUID driverId,
             @RequestBody IncidentRequest request);
 
     @GetMapping("/{id}/incidents")

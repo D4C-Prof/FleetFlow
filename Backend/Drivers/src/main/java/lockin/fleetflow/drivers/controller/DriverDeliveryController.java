@@ -23,31 +23,31 @@ public class DriverDeliveryController {
 
     @Operation(summary = "Get all deliveries assigned to a driver")
     @GetMapping("/driver/{driverId}")
-    public List<DeliveryDTO> getDriverDeliveries(@PathVariable Long driverId) {
+    public List<DeliveryDTO> getDriverDeliveries(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverDeliveries(driverId);
     }
 
     @Operation(summary = "Async: Get all deliveries assigned to a driver")
     @GetMapping("/driver/{driverId}/async")
-    public CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(@PathVariable Long driverId) {
+    public CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverDeliveriesAsync(driverId);
     }
 
     @Operation(summary = "Get delivery performance statistics of a driver")
     @GetMapping("/driver/{driverId}/statistics")
-    public DeliveryStatisticsDTO getDriverStatistics(@PathVariable Long driverId) {
+    public DeliveryStatisticsDTO getDriverStatistics(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverStatistics(driverId);
     }
 
     @Operation(summary = "Async: Get delivery performance statistics of a driver")
     @GetMapping("/driver/{driverId}/statistics/async")
-    public CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(@PathVariable Long driverId) {
+    public CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverStatisticsAsync(driverId);
     }
 
     @Operation(summary = "Async: Aggregate driver deliveries, routes, and statistics in parallel")
     @GetMapping("/driver/{driverId}/dashboard/async")
-    public CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(@PathVariable Long driverId) {
+    public CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverDashboardAsync(driverId);
     }
 
@@ -55,7 +55,7 @@ public class DriverDeliveryController {
     @PutMapping("/{id}/status")
     public DeliveryDTO updateDeliveryStatus(
             @PathVariable UUID id,
-            @RequestHeader("X-User-Id") Long driverId,
+            @RequestHeader("X-User-Id") UUID driverId,
             @Valid @RequestBody StatusUpdateRequest request) {
         return deliveryIntegrationService.updateDeliveryStatus(id, driverId, request);
     }
@@ -65,7 +65,7 @@ public class DriverDeliveryController {
     @ResponseStatus(HttpStatus.CREATED)
     public IncidentDTO reportIncident(
             @PathVariable UUID id,
-            @RequestHeader("X-User-Id") Long driverId,
+            @RequestHeader("X-User-Id") UUID driverId,
             @Valid @RequestBody IncidentRequest request) {
         return deliveryIntegrationService.reportDeliveryIncident(id, driverId, request);
     }

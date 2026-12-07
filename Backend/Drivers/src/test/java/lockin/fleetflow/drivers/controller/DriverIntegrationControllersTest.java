@@ -101,32 +101,33 @@ class DriverIntegrationControllersTest {
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
+        UUID driverId = UUID.randomUUID();
         UUID deliveryId = UUID.randomUUID();
         UUID routeId = UUID.randomUUID();
         DeliveryDTO updated = new DeliveryDTO(deliveryId, routeId, 100L, null, 1, DeliveryStatus.IN_PROGRESS, null, null);
         DriverDeliveryDashboardDTO dashboard = new DriverDeliveryDashboardDTO(
-                7L, List.of(updated), List.of(), new DeliveryStatisticsDTO(12, 1, 2));
-        when(deliveryIntegrationService.updateDeliveryStatus(eq(deliveryId), eq(7L), any(StatusUpdateRequest.class)))
+                driverId, List.of(updated), List.of(), new DeliveryStatisticsDTO(12, 1, 2));
+        when(deliveryIntegrationService.updateDeliveryStatus(eq(deliveryId), eq(driverId), any(StatusUpdateRequest.class)))
                 .thenReturn(updated);
-        when(deliveryIntegrationService.getDriverStatistics(7L))
+        when(deliveryIntegrationService.getDriverStatistics(driverId))
                 .thenReturn(new DeliveryStatisticsDTO(12, 1, 2));
-        when(deliveryIntegrationService.getDriverDashboardAsync(7L))
+        when(deliveryIntegrationService.getDriverDashboardAsync(driverId))
                 .thenReturn(CompletableFuture.completedFuture(dashboard));
         when(deliveryIntegrationService.getPackageByBarcode("PKG-123"))
                 .thenReturn(new PackageDTO(1L, "PKG-123", 4.5, 10.0, 10.0, 10.0, PackageStatus.IN_TRANSIT));
 
         mvc.perform(put("/deliveries/{id}/status", deliveryId)
-                        .header("X-User-Id", "7")
+                        .header("X-User-Id", driverId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"IN_PROGRESS\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
-        mvc.perform(get("/deliveries/driver/7/statistics"))
+        mvc.perform(get("/deliveries/driver/{driverId}/statistics", driverId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completedDeliveries").value(12));
 
-        var asyncDashboard = mvc.perform(get("/deliveries/driver/7/dashboard/async"))
+        var asyncDashboard = mvc.perform(get("/deliveries/driver/{driverId}/dashboard/async", driverId))
                 .andExpect(request().asyncStarted())
                 .andReturn();
         mvc.perform(asyncDispatch(asyncDashboard))

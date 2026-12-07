@@ -7,18 +7,18 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public interface IDeliveryIntegrationService {
-    List<DeliveryDTO> getDriverDeliveries(Long driverId);
-    CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(Long driverId);
-    DeliveryStatisticsDTO getDriverStatistics(Long driverId);
-    CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(Long driverId);
-    CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(Long driverId);
-    DeliveryDTO updateDeliveryStatus(UUID deliveryId, Long driverId, StatusUpdateRequest request);
-    IncidentDTO reportDeliveryIncident(UUID deliveryId, Long driverId, IncidentRequest request);
+    List<DeliveryDTO> getDriverDeliveries(UUID driverId);
+    CompletableFuture<List<DeliveryDTO>> getDriverDeliveriesAsync(UUID driverId);
+    DeliveryStatisticsDTO getDriverStatistics(UUID driverId);
+    CompletableFuture<DeliveryStatisticsDTO> getDriverStatisticsAsync(UUID driverId);
+    CompletableFuture<DriverDeliveryDashboardDTO> getDriverDashboardAsync(UUID driverId);
+    DeliveryDTO updateDeliveryStatus(UUID deliveryId, UUID driverId, StatusUpdateRequest request);
+    IncidentDTO reportDeliveryIncident(UUID deliveryId, UUID driverId, IncidentRequest request);
     List<IncidentDTO> getDeliveryIncidents(UUID deliveryId);
     RouteProgressDTO getDeliveryProgress(UUID deliveryId);
 
-    List<RouteDTO> getDriverRoutes(Long driverId);
-    CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(Long driverId);
+    List<RouteDTO> getDriverRoutes(UUID driverId);
+    CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(UUID driverId);
     RouteDTO getRouteById(UUID routeId);
     List<DeliveryDTO> getRouteDeliveries(UUID routeId);
     RouteProgressDTO getRouteProgress(UUID routeId);

@@ -23,13 +23,13 @@ public class DriverRouteController {
 
     @Operation(summary = "List routes assigned to a specific driver")
     @GetMapping("/driver/{driverId}")
-    public List<RouteDTO> getDriverRoutes(@PathVariable Long driverId) {
+    public List<RouteDTO> getDriverRoutes(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverRoutes(driverId);
     }
 
     @Operation(summary = "Async: List routes assigned to a specific driver")
     @GetMapping("/driver/{driverId}/async")
-    public CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(@PathVariable Long driverId) {
+    public CompletableFuture<List<RouteDTO>> getDriverRoutesAsync(@PathVariable UUID driverId) {
         return deliveryIntegrationService.getDriverRoutesAsync(driverId);
     }
 

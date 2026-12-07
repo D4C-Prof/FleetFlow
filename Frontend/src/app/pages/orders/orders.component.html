@@ -1,0 +1,211 @@
+<div class="page-header">
+  <div>
+    <h1>Orders & Packages</h1>
+    <p class="page-subtitle">Manage shipment orders, packages & barcodes via <span class="mono">/api/orders</span> & <span class="mono">/api/packages</span></p>
+  </div>
+  <button class="btn" (click)="loadAll()" [disabled]="loading()">
+    {{ loading() ? 'Loading...' : 'Refresh' }}
+  </button>
+</div>
+
+@if (stats()) {
+  <div class="grid-stats">
+    <div class="stat-card">
+      <div class="stat-label">Total Orders</div>
+      <div class="stat-value">{{ stats()!.totalOrders }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Last 30 Days</div>
+      <div class="stat-value">{{ stats()!.ordersLast30Days }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Pending</div>
+      <div class="stat-value">{{ stats()!.ordersByStatus['PENDING'] || 0 }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">In Transit</div>
+      <div class="stat-value">{{ stats()!.ordersByStatus['IN_TRANSIT'] || 0 }}</div>
+    </div>
+  </div>
+}
+
+<div class="split-2 mb-1">
+  <section class="card">
+    <div class="card-title">
+      <span>{{ editingOrderId() ? 'Edit Order #' + editingOrderId() : 'Create Shipment Order' }}</span>
+      @if (editingOrderId()) {
+        <button class="btn btn-sm" (click)="cancelEdit()">Cancel Edit</button>
+      }
+    </div>
+    <form (ngSubmit)="submitOrder()" #ordForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Customer ID *</label>
+          <input name="customerId" type="number" [(ngModel)]="orderForm.customerId" required />
+        </div>
+        <div class="form-field">
+          <label>Origin *</label>
+          <input name="origin" [(ngModel)]="orderForm.origin" required placeholder="Tunis Warehouse" />
+        </div>
+        <div class="form-field">
+          <label>Destination *</label>
+          <input name="destination" [(ngModel)]="orderForm.destination" required placeholder="Sfax Hub" />
+        </div>
+      </div>
+
+      @if (!editingOrderId()) {
+        <div class="mt-1">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <strong style="font-size:0.85rem;">Packages ({{ newPackages.length }})</strong>
+            <button type="button" class="btn btn-sm" (click)="addPackageRow()">+ Add Package Row</button>
+          </div>
+          @for (pkg of newPackages; track $index) {
+            <div class="form-grid mb-1" style="padding:0.65rem; background:var(--ff-surface-muted); border-radius:8px;">
+              <div class="form-field">
+                <label>Weight (kg)</label>
+                <input [name]="'w'+$index" type="number" step="0.1" min="0.1" [(ngModel)]="pkg.weight" required />
+              </div>
+              <div class="form-field">
+                <label>Length (cm)</label>
+                <input [name]="'l'+$index" type="number" step="0.1" min="0.1" [(ngModel)]="pkg.length" required />
+              </div>
+              <div class="form-field">
+                <label>Width (cm)</label>
+                <input [name]="'wi'+$index" type="number" step="0.1" min="0.1" [(ngModel)]="pkg.width" required />
+              </div>
+              <div class="form-field">
+                <label>Height (cm)</label>
+                <input [name]="'h'+$index" type="number" step="0.1" min="0.1" [(ngModel)]="pkg.height" required />
+              </div>
+              @if (newPackages.length > 1) {
+                <div style="display:flex; align-items:flex-end;">
+                  <button type="button" class="btn btn-sm btn-danger" (click)="removePackageRow($index)">Remove</button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <div class="mt-1">
+        <button type="submit" class="btn btn-primary" [disabled]="ordForm.invalid">
+          {{ editingOrderId() ? 'Save Order' : 'Create Order' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-title"><span>Package Barcode Lookup</span></div>
+    <div class="toolbar">
+      <input
+        [(ngModel)]="barcodeSearch"
+        placeholder="Enter barcode e.g. PKG-A1B2C3D4"
+        style="flex:1;"
+      />
+      <button class="btn btn-primary" (click)="lookupBarcode()">Lookup</button>
+    </div>
+    @if (foundPackage()) {
+      <div style="padding:0.85rem; background:var(--ff-surface-muted); border-radius:8px;">
+        <div><strong>Barcode:</strong> <span class="mono">{{ foundPackage()!.barcode }}</span></div>
+        <div><strong>Package ID:</strong> {{ foundPackage()!.id }}</div>
+        <div><strong>Weight:</strong> {{ foundPackage()!.weight }} kg</div>
+        <div><strong>Dimensions:</strong> {{ foundPackage()!.length }} × {{ foundPackage()!.width }} × {{ foundPackage()!.height }} cm</div>
+        <div><strong>Status:</strong> <span class="badge badge-info">{{ foundPackage()!.status }}</span></div>
+      </div>
+    }
+
+    @if (tracking()) {
+      <div class="mt-1" style="padding:0.85rem; border:1px solid var(--ff-border); border-radius:8px;">
+        <div class="card-title" style="margin-bottom:0.5rem;">
+          <span>Order #{{ tracking()!.orderId }} Tracking</span>
+          <span class="badge" [class]="statusBadge(tracking()!.orderStatus)">{{ tracking()!.orderStatus }}</span>
+        </div>
+        <div style="font-size:0.85rem; color:var(--ff-text-muted);">
+          {{ tracking()!.origin }} → {{ tracking()!.destination }} · Total Weight: {{ tracking()!.totalWeight }} kg
+        </div>
+        <div class="mt-1">
+          @for (p of tracking()!.packages; track p.id) {
+            <div style="display:flex; justify-content:space-between; padding:0.35rem 0; border-top:1px solid var(--ff-border);">
+              <span class="mono">#{{ p.id }} · {{ p.barcode }}</span>
+              <span>{{ p.weight }} kg · <span class="badge badge-info">{{ p.status }}</span></span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </section>
+</div>
+
+@if (selectedOrderForPkg()) {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>Add Package to Order #{{ selectedOrderForPkg() }}</span>
+      <button class="btn btn-sm" (click)="selectedOrderForPkg.set(null)">Close</button>
+    </div>
+    <form (ngSubmit)="submitExtraPackage()">
+      <div class="form-grid">
+        <div class="form-field"><label>Weight</label><input name="ew" type="number" step="0.1" [(ngModel)]="extraPackage.weight" required /></div>
+        <div class="form-field"><label>Length</label><input name="el" type="number" step="0.1" [(ngModel)]="extraPackage.length" required /></div>
+        <div class="form-field"><label>Width</label><input name="ewi" type="number" step="0.1" [(ngModel)]="extraPackage.width" required /></div>
+        <div class="form-field"><label>Height</label><input name="eh" type="number" step="0.1" [(ngModel)]="extraPackage.height" required /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1">Add Package</button>
+    </form>
+  </section>
+}
+
+<section class="card">
+  <div class="toolbar" style="justify-content:space-between;">
+    <h3 style="font-size:1rem;">Orders ({{ orders().length }})</h3>
+    <div style="display:flex; gap:0.5rem; align-items:center;">
+      <input
+        [(ngModel)]="customerIdFilter"
+        type="number"
+        placeholder="Filter by Customer ID"
+        style="width:190px;"
+      />
+      <button class="btn btn-sm" (click)="loadAll()">Filter</button>
+    </div>
+  </div>
+
+  @if (orders().length === 0) {
+    <div class="empty-state">No shipment orders found.</div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Route</th>
+            <th>Packages</th>
+            <th>Weight</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of orders(); track o.id) {
+            <tr>
+              <td class="mono">#{{ o.id }}</td>
+              <td>{{ o.customerId }}</td>
+              <td>{{ o.origin }} → {{ o.destination }}</td>
+              <td>{{ o.packages.length }}</td>
+              <td>{{ o.totalWeight }} kg</td>
+              <td><span class="badge" [class]="statusBadge(o.status)">{{ o.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="trackOrder(o.id)">Track</button>
+                <button class="btn btn-sm" (click)="startEdit(o)">Edit</button>
+                <button class="btn btn-sm" (click)="openAddPackage(o.id)">+ Package</button>
+                @if (o.status === 'PENDING' || o.status === 'CONFIRMED') {
+                  <button class="btn btn-sm btn-danger" (click)="cancelOrder(o)">Cancel</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

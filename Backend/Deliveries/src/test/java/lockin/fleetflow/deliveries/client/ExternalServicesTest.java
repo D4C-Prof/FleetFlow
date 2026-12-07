@@ -74,8 +74,8 @@ class ExternalServicesTest {
     @Test
     void driverNeedsAnActiveAssignment() {
         when(assignments.getAssignments()).thenReturn(List.of(
-                new AssignmentDTO(1L, D5, 10L, null, null, "Completed"),
-                new AssignmentDTO(2L, D6, 11L, null, null, "Active")));
+                new AssignmentDTO(1L, D5, "10", null, null, "Completed"),
+                new AssignmentDTO(2L, D6, "11", null, null, "Active")));
         assertDoesNotThrow(() -> external.assertDriverHasActiveAssignment(D6));
         assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(D5)); // only Completed
         assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(UUID.randomUUID())); // none
@@ -89,7 +89,7 @@ class ExternalServicesTest {
         onlyDrivers.assertVehicleAvailable("v");
         verifyNoInteractions(orders, vehicles);
 
-        when(assignments.getAssignments()).thenReturn(List.of(new AssignmentDTO(1L, D6, 11L, null, null, "Active")));
+        when(assignments.getAssignments()).thenReturn(List.of(new AssignmentDTO(1L, D6, "11", null, null, "Active")));
         assertDoesNotThrow(() -> onlyDrivers.assertDriverHasActiveAssignment(D6));
         assertThrows(BusinessRuleException.class, () -> onlyDrivers.assertDriverHasActiveAssignment(UUID.randomUUID()));
     }

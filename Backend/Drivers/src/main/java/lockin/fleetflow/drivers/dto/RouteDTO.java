@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public record RouteDTO(
         UUID id,
-        Long driverId,
+        UUID driverId,
         String vehicleId,
         AddressDTO origin,
         LocalDateTime scheduledDate,

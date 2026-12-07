@@ -1,0 +1,109 @@
+<div class="page-header">
+  <div>
+    <h1>Users & Roles</h1>
+    <p class="page-subtitle">Manage FleetFlow accounts via <span class="mono">/api/users</span></p>
+  </div>
+  <button class="btn" (click)="load()" [disabled]="loading()">
+    {{ loading() ? 'Loading...' : 'Refresh' }}
+  </button>
+</div>
+
+<section class="card mb-1">
+  <div class="card-title">
+    <span>{{ editingId() ? 'Edit User' : 'Create User' }}</span>
+    @if (editingId()) {
+      <button type="button" class="btn btn-sm" (click)="cancelEdit()">Cancel Edit</button>
+    }
+  </div>
+  <form (ngSubmit)="submit()" #userForm="ngForm">
+    <div class="form-grid">
+      <div class="form-field">
+        <label>First Name *</label>
+        <input name="firstName" [(ngModel)]="form.firstName" required placeholder="Ali" />
+      </div>
+      <div class="form-field">
+        <label>Last Name *</label>
+        <input name="lastName" [(ngModel)]="form.lastName" required placeholder="Ben Salah" />
+      </div>
+      <div class="form-field">
+        <label>Email *</label>
+        <input name="email" type="email" [(ngModel)]="form.email" required placeholder="ali@fleetflow.tn" />
+      </div>
+      <div class="form-field">
+        <label>Phone (8-15 digits)</label>
+        <input name="phone" [(ngModel)]="form.phone" placeholder="+21622111000" />
+      </div>
+      <div class="form-field">
+        <label>Role *</label>
+        <select name="role" [(ngModel)]="form.role" required>
+          @for (r of roles; track r) {
+            <option [value]="r">{{ r }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div class="mt-1">
+      <button type="submit" class="btn btn-primary" [disabled]="userForm.invalid">
+        {{ editingId() ? 'Save Changes' : 'Create User' }}
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="toolbar" style="justify-content:space-between;">
+    <h3 style="font-size:1rem;">Registered Users ({{ users().length }})</h3>
+    <div style="display:flex; align-items:center; gap:0.5rem;">
+      <label style="font-size:0.8rem; color:var(--ff-text-muted);">Filter by role:</label>
+      <select style="width:200px;" [ngModel]="roleFilter()" (ngModelChange)="onFilterChange($event)">
+        <option value="">All Roles</option>
+        @for (r of roles; track r) {
+          <option [value]="r">{{ r }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (users().length === 0) {
+    <div class="empty-state">No users found.</div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of users(); track u.id) {
+            <tr>
+              <td class="mono">{{ u.id | slice:0:8 }}…</td>
+              <td><strong>{{ u.firstName }} {{ u.lastName }}</strong></td>
+              <td>{{ u.email }}</td>
+              <td>{{ u.phone || '—' }}</td>
+              <td><span class="badge badge-purple">{{ u.role }}</span></td>
+              <td>
+                <span class="badge" [class.badge-success]="u.active" [class.badge-danger]="!u.active">
+                  {{ u.active ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="startEdit(u)">Edit</button>
+                <button class="btn btn-sm" (click)="toggleActive(u)">
+                  {{ u.active ? 'Deactivate' : 'Activate' }}
+                </button>
+                <button class="btn btn-sm btn-danger" (click)="remove(u)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
