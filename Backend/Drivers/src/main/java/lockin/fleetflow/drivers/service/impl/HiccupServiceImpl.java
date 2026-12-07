@@ -1,10 +1,11 @@
-package lockin.fleetflow.drivers.service;
+package lockin.fleetflow.drivers.service.impl;
 
 import lockin.fleetflow.drivers.domain.DriverHiccup;
 import lockin.fleetflow.drivers.dto.HiccupDTO;
 import lockin.fleetflow.drivers.dto.IMapper;
 import lockin.fleetflow.drivers.exception.ResourceNotFoundException;
 import lockin.fleetflow.drivers.repository.IHiccupRepository;
+import lockin.fleetflow.drivers.service.IHiccupService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
