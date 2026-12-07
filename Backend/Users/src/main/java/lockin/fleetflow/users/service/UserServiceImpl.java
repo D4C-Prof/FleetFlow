@@ -12,7 +12,9 @@ import lockin.fleetflow.users.dto.UserRequest;
 import lockin.fleetflow.users.exception.DuplicateEmailException;
 import lockin.fleetflow.users.exception.ResourceNotFoundException;
 import lockin.fleetflow.users.repository.IUserRepository;
+import lockin.fleetflow.users.messaging.UserCreatedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,7 @@ public class UserServiceImpl implements IUserService {
 
     private final IUserRepository userRepository;
     private final DeliveryClient deliveryClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public UserDTO create(UserRequest request) {
@@ -39,7 +42,10 @@ public class UserServiceImpl implements IUserService {
                 .phone(request.phone())
                 .role(request.role())
                 .build();
-        return UserDTO.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        eventPublisher.publishEvent(new UserCreatedEvent(
+                saved.getId(), saved.getFirstName(), saved.getEmail(), saved.getRole()));
+        return UserDTO.from(saved);
     }
 
     @Override
