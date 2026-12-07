@@ -40,6 +40,11 @@ public class HiccupServiceImpl implements IHiccupService
     }
 
     @Override
+    public List<HiccupDTO> findByDriverId(long idDriver) {
+        return map.hicToDTOList(hiccupRepo.findByIdDriver(idDriver));
+    }
+
+    @Override
     public HiccupDTO update(long idDriHic, DriverHiccup newH) {
         DriverHiccup old = hiccupRepo.findById(idDriHic)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver Hiccup", idDriHic));

@@ -12,6 +12,7 @@ public interface IHiccupService
     HiccupDTO create(HiccupDTO hiccupDTO);
     HiccupDTO findById(Long idDriHic);
     List<HiccupDTO> findAll();
+    List<HiccupDTO> findByDriverId(long idDriver);
     HiccupDTO update(long idAssHis, DriverHiccup newH);
     void deleteById(long id);
 }

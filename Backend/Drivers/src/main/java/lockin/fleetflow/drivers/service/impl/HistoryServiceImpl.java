@@ -37,6 +37,11 @@ public class HistoryServiceImpl implements IHistoryService {
     public List<HistoryDTO> findAll() {return map.hisToDTOList(hisRepo.findAll());}
 
     @Override
+    public List<HistoryDTO> findByAssignmentId(long assignmentId) {
+        return map.hisToDTOList(hisRepo.findByAssignmentIdDriAss(assignmentId));
+    }
+
+    @Override
     public HistoryDTO update(long idAssHis, AssignmentHistory assHis) {
         AssignmentHistory old = hisRepo.findById(idAssHis)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment History", idAssHis));

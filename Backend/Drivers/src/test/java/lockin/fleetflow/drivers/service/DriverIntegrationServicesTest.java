@@ -16,12 +16,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.ResponseEntity;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -34,6 +38,10 @@ class DriverIntegrationServicesTest {
     @Mock
     private IAssignmentRepsitory assignmentRepo;
     @Mock
+    private IVehiclesClient vehiclesClient;
+    @Mock
+    private IMaintenancesClient maintenancesClient;
+    @Mock
     private IDeliveriesClient deliveriesClient;
     @Mock
     private IRoutesClient routesClient;
@@ -41,16 +49,20 @@ class DriverIntegrationServicesTest {
     private IOrdersClient ordersClient;
 
     private DriverIntegrationServiceImpl driverIntegrationService;
+    private VehicleIntegrationServiceImpl vehicleIntegrationService;
     private DeliveryIntegrationServiceImpl deliveryIntegrationService;
     private RemoteServiceCaller remoteCaller;
 
     @BeforeEach
     void setUp() {
         remoteCaller = new RemoteServiceCaller();
+        Executor directExecutor = Runnable::run;
         driverIntegrationService = new DriverIntegrationServiceImpl(
-                usersClient, assignmentRepo, Mappers.getMapper(IMapper.class), remoteCaller);
+                usersClient, assignmentRepo, Mappers.getMapper(IMapper.class), remoteCaller, directExecutor);
+        vehicleIntegrationService = new VehicleIntegrationServiceImpl(
+                vehiclesClient, maintenancesClient, remoteCaller, directExecutor);
         deliveryIntegrationService = new DeliveryIntegrationServiceImpl(
-                deliveriesClient, routesClient, ordersClient, remoteCaller);
+                deliveriesClient, routesClient, ordersClient, remoteCaller, directExecutor);
     }
 
     @Test
@@ -66,7 +78,7 @@ class DriverIntegrationServicesTest {
     }
 
     @Test
-    void getDriverProfile_combinesUserAndAssignments() {
+    void getDriverProfileAsync_combinesUserAndAssignmentsInParallel() {
         UUID driverId = UUID.randomUUID();
         UserDTO driver = new UserDTO(driverId, "Ali", "Driver", "ali@f.tn", "111", Role.DRIVER, true, LocalDateTime.now());
         DriverAssignment assignment = new DriverAssignment(1L, driverId, "veh-1",
@@ -75,22 +87,49 @@ class DriverIntegrationServicesTest {
         when(usersClient.findById(driverId)).thenReturn(driver);
         when(assignmentRepo.findByIdDriver(driverId)).thenReturn(List.of(assignment));
 
-        DriverProfileDTO profile = driverIntegrationService.getDriverProfile(driverId);
+        DriverProfileDTO profile = driverIntegrationService.getDriverProfileAsync(driverId).join();
 
         assertEquals(driverId, profile.user().id());
         assertEquals(1, profile.assignments().size());
     }
 
     @Test
-    void getDriverRoutes_filtersRoutesByDriverId() {
+    void getVehicleReadinessAsync_computesReadinessFromVehicleAndMaintenance() {
+        String vehicleId = "veh-1";
+        VehicleDTO vehicle = VehicleDTO.builder()
+                .id(vehicleId).registration("123 Tun 456").brand("Ford").model("Transit")
+                .year(2022).mileage(10000).status(VehicleStatus.Available).build();
+        MaintenanceDTO completed = MaintenanceDTO.builder()
+                .id("m-1").vehicleId(vehicleId).type(MaintenanceType.PREVENTIVE)
+                .maintenanceDate(new Date()).cost(BigDecimal.TEN).status(MaintenanceStatus.COMPLETED).build();
+
+        when(vehiclesClient.getVehicleById(vehicleId)).thenReturn(ResponseEntity.ok(vehicle));
+        when(maintenancesClient.getMaintenancesByVehicleId(vehicleId)).thenReturn(ResponseEntity.ok(List.of(completed)));
+
+        VehicleReadinessDTO readiness = vehicleIntegrationService.getVehicleReadinessAsync(vehicleId).join();
+
+        assertFalse(readiness.hasOngoingMaintenance());
+        assertTrue(readiness.readyForAssignment());
+        assertEquals(1, readiness.maintenances().size());
+    }
+
+    @Test
+    void getDriverDashboardAsync_aggregatesDeliveriesRoutesAndStatistics() {
         RouteDTO r1 = new RouteDTO(UUID.randomUUID(), 5L, "v1", null, LocalDateTime.now(), 12.0, RouteStatus.PLANNED, List.of());
         RouteDTO r2 = new RouteDTO(UUID.randomUUID(), 9L, "v2", null, LocalDateTime.now(), 25.0, RouteStatus.IN_PROGRESS, List.of());
+        DeliveryDTO d1 = new DeliveryDTO(UUID.randomUUID(), r1.id(), 10L, null, 1, DeliveryStatus.DELIVERED, null, null);
+        DeliveryStatisticsDTO stats = new DeliveryStatisticsDTO(8, 1, 1);
+
+        when(deliveriesClient.getDriverDeliveries(5L)).thenReturn(List.of(d1));
         when(routesClient.findAll()).thenReturn(List.of(r1, r2));
+        when(deliveriesClient.getDriverStatistics(5L)).thenReturn(stats);
 
-        List<RouteDTO> driverRoutes = deliveryIntegrationService.getDriverRoutes(5L);
+        DriverDeliveryDashboardDTO dashboard = deliveryIntegrationService.getDriverDashboardAsync(5L).join();
 
-        assertEquals(1, driverRoutes.size());
-        assertEquals(r1.id(), driverRoutes.getFirst().id());
+        assertEquals(5L, dashboard.driverId());
+        assertEquals(1, dashboard.deliveries().size());
+        assertEquals(1, dashboard.routes().size());
+        assertEquals(8, dashboard.statistics().completedDeliveries());
     }
 
     @Test
