@@ -6,8 +6,11 @@ import lockin.fleetflow.deliveries.client.dto.OrderDTO;
 import lockin.fleetflow.deliveries.client.dto.VehicleDTO;
 import lockin.fleetflow.deliveries.exception.BusinessRuleException;
 import lockin.fleetflow.deliveries.exception.ExternalServiceException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
 
 /**
  * The one place that knows how the other microservices' answers map to MS5 business rules
@@ -20,19 +23,33 @@ public class ExternalServices {
     private final OrderAPI orders;
     private final VehicleAPI vehicles;
     private final AssignmentAPI assignments;
-    private final boolean enabled;
+    private final boolean ordersEnabled;
+    private final boolean vehiclesEnabled;
+    private final boolean driversEnabled;
 
+    // Each switch defaults to true and is only active when fleetflow.clients.enabled is true too.
+    @Autowired
     public ExternalServices(OrderAPI orders, VehicleAPI vehicles, AssignmentAPI assignments,
-                            @Value("${fleetflow.clients.enabled:true}") boolean enabled) {
+                            @Value("${fleetflow.clients.enabled:true}") boolean enabled,
+                            @Value("${fleetflow.clients.orders.enabled:true}") boolean ordersEnabled,
+                            @Value("${fleetflow.clients.vehicles.enabled:true}") boolean vehiclesEnabled,
+                            @Value("${fleetflow.clients.drivers.enabled:true}") boolean driversEnabled) {
         this.orders = orders;
         this.vehicles = vehicles;
         this.assignments = assignments;
-        this.enabled = enabled;
+        this.ordersEnabled = enabled && ordersEnabled;
+        this.vehiclesEnabled = enabled && vehiclesEnabled;
+        this.driversEnabled = enabled && driversEnabled;
+    }
+
+    /** All three remote checks on, or all off. */
+    public ExternalServices(OrderAPI orders, VehicleAPI vehicles, AssignmentAPI assignments, boolean enabled) {
+        this(orders, vehicles, assignments, enabled, true, true, true);
     }
 
     /** The order must exist in MS1 and must not be cancelled or already delivered. */
     public void assertOrderUsable(Long orderId) {
-        if (!enabled) {
+        if (!ordersEnabled) {
             return;
         }
         OrderDTO order = call("Orders", "Order " + orderId, () -> orders.getOrder(orderId));
@@ -44,7 +61,7 @@ public class ExternalServices {
 
     /** The vehicle must exist in MS3 and have status Available. */
     public void assertVehicleAvailable(String vehicleId) {
-        if (!enabled) {
+        if (!vehiclesEnabled) {
             return;
         }
         VehicleDTO vehicle = call("Vehicles", "Vehicle " + vehicleId, () -> vehicles.getVehicle(vehicleId));
@@ -54,8 +71,8 @@ public class ExternalServices {
     }
 
     /** The driver must have an Active assignment in MS4. */
-    public void assertDriverHasActiveAssignment(Long driverId) {
-        if (!enabled) {
+    public void assertDriverHasActiveAssignment(UUID driverId) {
+        if (!driversEnabled) {
             return;
         }
         var all = call("Drivers", "Assignments", assignments::getAssignments);
@@ -65,7 +82,7 @@ public class ExternalServices {
         }
     }
 
-    private static boolean isActiveFor(AssignmentDTO a, Long driverId) {
+    private static boolean isActiveFor(AssignmentDTO a, UUID driverId) {
         return driverId.equals(a.idDriver()) && "Active".equalsIgnoreCase(a.status());
     }
 

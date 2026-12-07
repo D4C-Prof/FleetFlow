@@ -14,15 +14,15 @@ public interface IDeliveryRepository extends JpaRepository<Delivery, UUID> {
 
     @Query("select d from Delivery d where d.route.driverId = :driverId "
             + "order by d.route.scheduledDate, d.sequenceNumber")
-    List<Delivery> findByDriver(@Param("driverId") Long driverId);
+    List<Delivery> findByDriver(@Param("driverId") UUID driverId);
 
     @Query("select count(d) from Delivery d where d.route.driverId = :driverId and d.status = :status")
-    long countByDriverAndStatus(@Param("driverId") Long driverId, @Param("status") DeliveryStatus status);
+    long countByDriverAndStatus(@Param("driverId") UUID driverId, @Param("status") DeliveryStatus status);
 
     @Query("select count(distinct d) from Delivery d join d.incidents i "
             + "where d.route.driverId = :driverId and i.type = :type")
-    long countWithIncidentType(@Param("driverId") Long driverId, @Param("type") IncidentType type);
+    long countWithIncidentType(@Param("driverId") UUID driverId, @Param("type") IncidentType type);
 
     @Query("select count(i) from Delivery d join d.incidents i where d.route.driverId = :driverId")
-    long countIncidents(@Param("driverId") Long driverId);
+    long countIncidents(@Param("driverId") UUID driverId);
 }

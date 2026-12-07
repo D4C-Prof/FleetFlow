@@ -56,14 +56,14 @@ class LifecycleIntegrationTest {
         assertEquals(bizerte.id(), optimized.getDeliveries().get(0).id());
         assertTrue(optimized.getEstimatedDistance() > 0);
 
-        Long driver = 7L;
+        UUID driver = UUID.randomUUID();
         assertThrows(BusinessRuleException.class, () -> routes.startRoute(routeId)); // nobody assigned
         routes.assignRoute(routeId, driver, "veh-1");
         assertEquals(RouteStatus.IN_PROGRESS, routes.startRoute(routeId).getStatus());
 
         // only the assigned driver may act
         assertThrows(ForbiddenOperationException.class,
-                () -> deliveries.updateDeliveryStatus(bizerte.id(), 99L, DeliveryStatus.IN_PROGRESS));
+                () -> deliveries.updateDeliveryStatus(bizerte.id(), UUID.randomUUID(), DeliveryStatus.IN_PROGRESS));
         // no skipping a step
         assertThrows(BusinessRuleException.class,
                 () -> deliveries.updateDeliveryStatus(bizerte.id(), driver, DeliveryStatus.DELIVERED));

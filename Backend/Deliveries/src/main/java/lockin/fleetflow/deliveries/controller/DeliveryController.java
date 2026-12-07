@@ -27,7 +27,7 @@ public class DeliveryController {
     @Operation(summary = "Update a delivery status (assigned driver only, forward-only)")
     @PutMapping("/{id}/status")
     public DeliveryDTO updateStatus(@PathVariable UUID id,
-                                    @Parameter(description = "Acting driver id") @RequestHeader(USER_HEADER) Long driverId,
+                                    @Parameter(description = "Acting driver id") @RequestHeader(USER_HEADER) UUID driverId,
                                     @Valid @RequestBody StatusUpdateRequest request) {
         return deliveryService.updateDeliveryStatus(id, driverId, request.status());
     }
@@ -36,7 +36,7 @@ public class DeliveryController {
     @PostMapping("/{id}/incidents")
     @ResponseStatus(HttpStatus.CREATED)
     public IncidentDTO reportIncident(@PathVariable UUID id,
-                                      @Parameter(description = "Acting driver id") @RequestHeader(USER_HEADER) Long driverId,
+                                      @Parameter(description = "Acting driver id") @RequestHeader(USER_HEADER) UUID driverId,
                                       @Valid @RequestBody IncidentRequest request) {
         return deliveryService.reportIncident(id, driverId, request.type(), request.description());
     }
@@ -51,13 +51,13 @@ public class DeliveryController {
 
     @Operation(summary = "All deliveries of a driver (also used by MS4)")
     @GetMapping("/driver/{driverId}")
-    public List<DeliveryDTO> driverDeliveries(@PathVariable Long driverId) {
+    public List<DeliveryDTO> driverDeliveries(@PathVariable UUID driverId) {
         return deliveryService.getDriverDeliveries(driverId);
     }
 
     @Operation(summary = "Delivery statistics of a driver (consumed by MS4)")
     @GetMapping("/statistics")
-    public StatisticsDTO statistics(@RequestParam Long driverId) {
+    public StatisticsDTO statistics(@RequestParam UUID driverId) {
         return deliveryService.getDeliveryStatistics(driverId);
     }
 }
