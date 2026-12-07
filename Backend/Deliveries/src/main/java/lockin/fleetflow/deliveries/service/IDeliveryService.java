@@ -11,10 +11,10 @@ import java.util.UUID;
 
 public interface IDeliveryService {
     // actingDriverId = the caller; must be the driver assigned to the delivery's route
-    DeliveryDTO updateDeliveryStatus(UUID deliveryId, Long actingDriverId, DeliveryStatus status);
-    IncidentDTO reportIncident(UUID deliveryId, Long actingDriverId, IncidentType type, String description);
+    DeliveryDTO updateDeliveryStatus(UUID deliveryId, UUID actingDriverId, DeliveryStatus status);
+    IncidentDTO reportIncident(UUID deliveryId, UUID actingDriverId, IncidentType type, String description);
     RouteProgress getDeliveryProgress(UUID deliveryId);
-    List<DeliveryDTO> getDriverDeliveries(Long driverId);
+    List<DeliveryDTO> getDriverDeliveries(UUID driverId);
     List<IncidentDTO> getDeliveryIncidents(UUID deliveryId);
-    StatisticsDTO getDeliveryStatistics(Long driverId);
+    StatisticsDTO getDeliveryStatistics(UUID driverId);
 }

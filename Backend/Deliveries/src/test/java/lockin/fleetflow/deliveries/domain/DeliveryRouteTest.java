@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DeliveryRouteTest {
 
+    private static final UUID DRIVER = UUID.randomUUID();
     private static long counter = 0;
 
     private static Long order() {
@@ -28,7 +29,7 @@ class DeliveryRouteTest {
     }
 
     private void assignAndStart(DeliveryRoute r) {
-        r.assign(7L, "veh-1");
+        r.assign(DRIVER, "veh-1");
         r.start();
     }
 
@@ -62,13 +63,13 @@ class DeliveryRouteTest {
         assertThrows(BusinessRuleException.class, () -> r.addDelivery(order(), addr(35, 10)));
         assertThrows(BusinessRuleException.class, () -> r.updateDetails(addr(1, 1), LocalDateTime.now()));
         assertThrows(BusinessRuleException.class, r::optimizeDeliveries);
-        assertThrows(BusinessRuleException.class, () -> r.assign(7L, "veh-1"));
+        assertThrows(BusinessRuleException.class, () -> r.assign(DRIVER, "veh-1"));
     }
 
     @Test
     void startNeedsDeliveriesDriverAndVehicle() {
         DeliveryRoute r = plannedRoute();
-        r.assign(7L, "veh-1");
+        r.assign(DRIVER, "veh-1");
         assertThrows(BusinessRuleException.class, r::start); // no delivery
 
         r.addDelivery(order(), addr(35, 10));
@@ -85,7 +86,7 @@ class DeliveryRouteTest {
     void assignRequiresBothIds() {
         DeliveryRoute r = plannedRoute();
         assertThrows(BusinessRuleException.class, () -> r.assign(null, "veh-1"));
-        assertThrows(BusinessRuleException.class, () -> r.assign(7L, null));
+        assertThrows(BusinessRuleException.class, () -> r.assign(DRIVER, null));
     }
 
     @Test
@@ -133,7 +134,7 @@ class DeliveryRouteTest {
         d2.markFailed();
         assertEquals(RouteStatus.COMPLETED, r.getStatus());
         assertThrows(BusinessRuleException.class,
-                () -> d2.reportIncident(IncidentType.OTHER, "x", 7L));
+                () -> d2.reportIncident(IncidentType.OTHER, "x", DRIVER));
         assertThrows(BusinessRuleException.class, r::cancel);
     }
 
@@ -148,7 +149,7 @@ class DeliveryRouteTest {
         assertNotNull(d.getArrivalTime());
         assertEquals(DeliveryStatus.IN_PROGRESS, d.getStatus());
 
-        Long driver = 7L;
+        UUID driver = DRIVER;
         d.reportIncident(IncidentType.DELAY, "traffic", driver);
         assertEquals(1, d.getIncidents().size());
         assertEquals(driver, d.getIncidents().get(0).getReportedBy());

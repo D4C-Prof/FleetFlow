@@ -10,10 +10,9 @@ import java.util.List;
  * MS4 Drivers (context path /api). MS4 has no "active assignment of a driver" endpoint yet, so we read
  * the list and filter in ExternalServices. Replace by a dedicated endpoint when MS4 offers one.
  */
-@FeignClient(name = "${fleetflow.clients.drivers.name:Drivers}",
-        url = "${fleetflow.clients.drivers.url:}", path = "/api/Assignments")
+@FeignClient(name = "Drivers")
 public interface AssignmentAPI {
 
-    @GetMapping
+    @GetMapping("/api/drivers")
     List<AssignmentDTO> getAssignments();
 }

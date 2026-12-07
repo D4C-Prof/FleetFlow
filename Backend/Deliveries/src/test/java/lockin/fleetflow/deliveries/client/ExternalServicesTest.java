@@ -12,11 +12,15 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ExternalServicesTest {
+
+    private static final UUID D5 = UUID.randomUUID();
+    private static final UUID D6 = UUID.randomUUID();
 
     private final OrderAPI orders = mock(OrderAPI.class);
     private final VehicleAPI vehicles = mock(VehicleAPI.class);
@@ -70,11 +74,24 @@ class ExternalServicesTest {
     @Test
     void driverNeedsAnActiveAssignment() {
         when(assignments.getAssignments()).thenReturn(List.of(
-                new AssignmentDTO(1L, 5L, 10L, null, null, "Completed"),
-                new AssignmentDTO(2L, 6L, 11L, null, null, "Active")));
-        assertDoesNotThrow(() -> external.assertDriverHasActiveAssignment(6L));
-        assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(5L)); // only Completed
-        assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(99L)); // none
+                new AssignmentDTO(1L, D5, 10L, null, null, "Completed"),
+                new AssignmentDTO(2L, D6, 11L, null, null, "Active")));
+        assertDoesNotThrow(() -> external.assertDriverHasActiveAssignment(D6));
+        assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(D5)); // only Completed
+        assertThrows(BusinessRuleException.class, () -> external.assertDriverHasActiveAssignment(UUID.randomUUID())); // none
+    }
+
+    @Test
+    void eachServiceCanBeSwitchedOffIndependently() {
+        // only the Drivers check is active: orders and vehicles are skipped
+        ExternalServices onlyDrivers = new ExternalServices(orders, vehicles, assignments, true, false, false, true);
+        onlyDrivers.assertOrderUsable(1L);
+        onlyDrivers.assertVehicleAvailable("v");
+        verifyNoInteractions(orders, vehicles);
+
+        when(assignments.getAssignments()).thenReturn(List.of(new AssignmentDTO(1L, D6, 11L, null, null, "Active")));
+        assertDoesNotThrow(() -> onlyDrivers.assertDriverHasActiveAssignment(D6));
+        assertThrows(BusinessRuleException.class, () -> onlyDrivers.assertDriverHasActiveAssignment(UUID.randomUUID()));
     }
 
     @Test
@@ -82,7 +99,7 @@ class ExternalServicesTest {
         ExternalServices off = new ExternalServices(orders, vehicles, assignments, false);
         off.assertOrderUsable(1L);
         off.assertVehicleAvailable("v");
-        off.assertDriverHasActiveAssignment(1L);
+        off.assertDriverHasActiveAssignment(UUID.randomUUID());
         verifyNoInteractions(orders, vehicles, assignments);
     }
 }

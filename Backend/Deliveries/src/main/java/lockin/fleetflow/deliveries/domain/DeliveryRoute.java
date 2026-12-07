@@ -28,7 +28,7 @@ public class DeliveryRoute {
     @Version
     private Long version;
 
-    private Long driverId;
+    private UUID driverId;
 
     private String vehicleId;
 
@@ -122,7 +122,7 @@ public class DeliveryRoute {
     }
 
     /** Sets driver and vehicle (PLANNED only). Availability is checked by the service. */
-    public void assign(Long driverId, String vehicleId) {
+    public void assign(UUID driverId, String vehicleId) {
         assertPlanned();
         if (driverId == null || vehicleId == null) {
             throw new BusinessRuleException("Both driverId and vehicleId are required");

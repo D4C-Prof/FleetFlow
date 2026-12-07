@@ -12,7 +12,7 @@ import java.util.UUID;
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class RouteDTO {
     private UUID id;                 // read-only: set by the server
-    private Long driverId;           // read-only for now (set by "assign" later)
+    private UUID driverId;           // read-only for now (set by "assign" later)
     private String vehicleId;          // read-only for now
     @NotNull(message = "Origin is mandatory")
     @Valid

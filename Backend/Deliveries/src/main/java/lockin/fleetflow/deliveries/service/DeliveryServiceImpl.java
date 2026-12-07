@@ -22,14 +22,14 @@ public class DeliveryServiceImpl implements IDeliveryService {
     private final IDeliveryRepository deliveryRepo;
 
     @Override
-    public DeliveryDTO updateDeliveryStatus(UUID deliveryId, Long actingDriverId, DeliveryStatus status) {
+    public DeliveryDTO updateDeliveryStatus(UUID deliveryId, UUID actingDriverId, DeliveryStatus status) {
         Delivery delivery = getOwnedBy(deliveryId, actingDriverId);
         delivery.advanceTo(status); // forward-only, route IN_PROGRESS, completes the route if last
         return map.toDTO(delivery);
     }
 
     @Override
-    public IncidentDTO reportIncident(UUID deliveryId, Long actingDriverId, IncidentType type, String description) {
+    public IncidentDTO reportIncident(UUID deliveryId, UUID actingDriverId, IncidentType type, String description) {
         Delivery delivery = getOwnedBy(deliveryId, actingDriverId);
         delivery.reportIncident(type, description, actingDriverId);
         List<IncidentDTO> all = map.incidentsToDTOList(delivery.getIncidents());
@@ -44,7 +44,7 @@ public class DeliveryServiceImpl implements IDeliveryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DeliveryDTO> getDriverDeliveries(Long driverId) {
+    public List<DeliveryDTO> getDriverDeliveries(UUID driverId) {
         return map.deliveriesToDTOList(deliveryRepo.findByDriver(driverId));
     }
 
@@ -57,7 +57,7 @@ public class DeliveryServiceImpl implements IDeliveryService {
     // "delayed" = the delivery has at least one DELAY incident
     @Override
     @Transactional(readOnly = true)
-    public StatisticsDTO getDeliveryStatistics(Long driverId) {
+    public StatisticsDTO getDeliveryStatistics(UUID driverId) {
         return new StatisticsDTO(
                 (int) deliveryRepo.countByDriverAndStatus(driverId, DeliveryStatus.DELIVERED),
                 (int) deliveryRepo.countWithIncidentType(driverId, IncidentType.DELAY),
@@ -70,9 +70,9 @@ public class DeliveryServiceImpl implements IDeliveryService {
     }
 
     // only the driver assigned to the route may act on its deliveries
-    private Delivery getOwnedBy(UUID deliveryId, Long actingDriverId) {
+    private Delivery getOwnedBy(UUID deliveryId, UUID actingDriverId) {
         Delivery delivery = getOrThrow(deliveryId);
-        Long assigned = delivery.getRoute().getDriverId();
+        UUID assigned = delivery.getRoute().getDriverId();
         if (assigned == null || !assigned.equals(actingDriverId)) {
             throw new ForbiddenOperationException("Only the driver assigned to this route can do this");
         }

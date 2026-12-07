@@ -97,7 +97,7 @@ public class Delivery {
         advanceTo(DeliveryStatus.FAILED);
     }
 
-    public void reportIncident(IncidentType type, String description, Long reportedBy) {
+    public void reportIncident(IncidentType type, String description, UUID reportedBy) {
         route.assertInProgress();
         incidents.add(new Incident(type, description, reportedBy));
     }
