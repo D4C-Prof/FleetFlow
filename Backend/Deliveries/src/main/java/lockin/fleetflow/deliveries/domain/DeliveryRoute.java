@@ -30,7 +30,7 @@ public class DeliveryRoute {
 
     private UUID driverId;
 
-    private UUID vehicleId;
+    private String vehicleId;
 
     @Embedded
     @AttributeOverrides({
@@ -66,7 +66,7 @@ public class DeliveryRoute {
     }
 
     /** Appends a delivery at the end of the route (PLANNED only) and refreshes the distance. */
-    public Delivery addDelivery(UUID orderId, Address destination) {
+    public Delivery addDelivery(Long orderId, Address destination) {
         assertPlanned();
         boolean duplicate = deliveries.stream().anyMatch(d -> d.getOrderId().equals(orderId));
         if (duplicate) {
@@ -122,7 +122,7 @@ public class DeliveryRoute {
     }
 
     /** Sets driver and vehicle (PLANNED only). Availability is checked by the service. */
-    public void assign(UUID driverId, UUID vehicleId) {
+    public void assign(UUID driverId, String vehicleId) {
         assertPlanned();
         if (driverId == null || vehicleId == null) {
             throw new BusinessRuleException("Both driverId and vehicleId are required");

@@ -21,6 +21,9 @@ public class ApiGatewayApplication {
         return b.routes()
                 .route("drivers", r -> r.path("/drivers/**").uri("lb://drivers"))
                 .route("users", r -> r.path("/api/users/**").uri("lb://users"))
+                .route("Vehicles", r -> r.path( "/vmapi/**").uri("lb://Vehicles"))
+                .route("deliveries-routes", r -> r.path("/api/routes/**").uri("lb://deliveries"))
+                .route("deliveries", r -> r.path("/api/deliveries/**").uri("lb://deliveries"))
                 .build();
     }
 }

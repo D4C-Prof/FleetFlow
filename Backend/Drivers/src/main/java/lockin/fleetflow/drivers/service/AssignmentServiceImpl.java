@@ -1,20 +1,28 @@
 package lockin.fleetflow.drivers.service;
 
+import lockin.fleetflow.drivers.client.IUsersClient;
+import lockin.fleetflow.drivers.client.IVehiclesClient;
 import lockin.fleetflow.drivers.domain.DriverAssignment;
 import lockin.fleetflow.drivers.dto.AssignmentDTO;
 import lockin.fleetflow.drivers.dto.IMapper;
+import lockin.fleetflow.drivers.dto.VehicleDTO;
+import lockin.fleetflow.drivers.dto.VehicleStatus;
 import lockin.fleetflow.drivers.exception.ResourceNotFoundException;
 import lockin.fleetflow.drivers.repository.IAssignmentRepsitory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import javax.swing.*;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AssignmentServiceImpl implements IAssignmentService{
     private final IMapper map;
     private final IAssignmentRepsitory assRepo;
+    private final IUsersClient iuc;
+    private final IVehiclesClient ivc;
 
     @Override
     public AssignmentDTO create(AssignmentDTO assignmentDTO) {
@@ -47,4 +55,24 @@ public class AssignmentServiceImpl implements IAssignmentService{
 
     @Override
     public void deleteById(long id) {assRepo.deleteById(id);}
+
+//    Override
+//    public AssignmentDTO createForDriver(UUID idDriver, AssignmentDTO assDTO){
+//
+//        assDTO.setIdDriver(idDriver);
+//        DriverAssignment driAss= map.toEntity(assDTO);
+//        return map.toDTO(assRepo.save(driAss));
+//    }
+    @Override
+    public AssignmentDTO createForDriver(AssignmentDTO assDTO){
+        assDTO.setIdDriver(iuc.findAll().getFirst().id());
+        List<VehicleDTO> vehicles = ivc.getAllVehiclesByAvailability(VehicleStatus.Available).getBody();
+        assert vehicles != null;
+        VehicleDTO v = vehicles.getFirst();
+        v.setStatus(VehicleStatus.inUse);
+        ivc.updateVehicle(v.getId(), v);
+        assDTO.setIdVehicle(v.getId());
+        DriverAssignment driAss= map.toEntity(assDTO);
+        return map.toDTO(assRepo.save(driAss));
+    }
 }

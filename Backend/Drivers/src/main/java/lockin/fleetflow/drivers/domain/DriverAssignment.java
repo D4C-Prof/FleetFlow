@@ -20,11 +20,11 @@ public class DriverAssignment
 {
     @Id
     @GeneratedValue
-    private long idDriAss;
+    private Long idDriAss;
     @Column(nullable = false)
-    private long idDriver;
+    private UUID idDriver;
     @Column(nullable = false)
-    private long idVehicle;
+    private String idVehicle;
     @Column(nullable = false)
     private LocalDateTime startDate;
     @Column(nullable = false)

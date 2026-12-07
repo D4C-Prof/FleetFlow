@@ -9,7 +9,7 @@ import java.util.UUID;
 public record DeliveryDTO(
         UUID id,
         UUID routeId,
-        UUID orderId,
+        Long orderId,
         Address deliveryAddress,
         int sequenceNumber,
         DeliveryStatus status,

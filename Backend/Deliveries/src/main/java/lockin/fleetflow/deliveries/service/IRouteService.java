@@ -19,7 +19,7 @@ public interface IRouteService {
     void removeDelivery(UUID routeId, UUID deliveryId);
     RouteDTO optimizeDeliveries(UUID routeId);
 
-    RouteDTO assignRoute(UUID routeId, UUID driverId, UUID vehicleId);
+    RouteDTO assignRoute(UUID routeId, UUID driverId, String vehicleId);
     RouteDTO startRoute(UUID routeId);
     RouteDTO cancelRoute(UUID routeId);
     RouteProgress getRouteProgress(UUID routeId);

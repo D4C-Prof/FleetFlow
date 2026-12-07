@@ -11,6 +11,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DeliveryRouteTest {
 
+    private static final UUID DRIVER = UUID.randomUUID();
+    private static long counter = 0;
+
+    private static Long order() {
+        return ++counter;
+    }
+
     private static Address addr(double lat, double lon) {
         return new Address("street", "city", "1000", lat, lon);
     }
@@ -22,7 +29,7 @@ class DeliveryRouteTest {
     }
 
     private void assignAndStart(DeliveryRoute r) {
-        r.assign(UUID.randomUUID(), UUID.randomUUID());
+        r.assign(DRIVER, "veh-1");
         r.start();
     }
 
@@ -35,7 +42,7 @@ class DeliveryRouteTest {
     @Test
     void addDeliveryAppendsAndComputesDistance() {
         DeliveryRoute r = plannedRoute();
-        r.addDelivery(UUID.randomUUID(), addr(34.7406, 10.7603));
+        r.addDelivery(order(), addr(34.7406, 10.7603));
         assertEquals(1, r.getDeliveries().size());
         assertTrue(r.getEstimatedDistance() > 200);
     }
@@ -43,7 +50,7 @@ class DeliveryRouteTest {
     @Test
     void duplicateOrderIsRejected() {
         DeliveryRoute r = plannedRoute();
-        UUID order = UUID.randomUUID();
+        Long order = order();
         r.addDelivery(order, addr(35, 10));
         assertThrows(BusinessRuleException.class, () -> r.addDelivery(order, addr(35, 10)));
     }
@@ -51,23 +58,23 @@ class DeliveryRouteTest {
     @Test
     void cannotModifyNonPlannedRoute() {
         DeliveryRoute r = plannedRoute();
-        r.addDelivery(UUID.randomUUID(), addr(35, 10));
+        r.addDelivery(order(), addr(35, 10));
         assignAndStart(r);
-        assertThrows(BusinessRuleException.class, () -> r.addDelivery(UUID.randomUUID(), addr(35, 10)));
+        assertThrows(BusinessRuleException.class, () -> r.addDelivery(order(), addr(35, 10)));
         assertThrows(BusinessRuleException.class, () -> r.updateDetails(addr(1, 1), LocalDateTime.now()));
         assertThrows(BusinessRuleException.class, r::optimizeDeliveries);
-        assertThrows(BusinessRuleException.class, () -> r.assign(UUID.randomUUID(), UUID.randomUUID()));
+        assertThrows(BusinessRuleException.class, () -> r.assign(DRIVER, "veh-1"));
     }
 
     @Test
     void startNeedsDeliveriesDriverAndVehicle() {
         DeliveryRoute r = plannedRoute();
-        r.assign(UUID.randomUUID(), UUID.randomUUID());
+        r.assign(DRIVER, "veh-1");
         assertThrows(BusinessRuleException.class, r::start); // no delivery
 
-        r.addDelivery(UUID.randomUUID(), addr(35, 10));
+        r.addDelivery(order(), addr(35, 10));
         DeliveryRoute noDriver = plannedRoute();
-        noDriver.addDelivery(UUID.randomUUID(), addr(35, 10));
+        noDriver.addDelivery(order(), addr(35, 10));
         assertThrows(BusinessRuleException.class, noDriver::start); // nobody assigned
 
         r.start();
@@ -78,8 +85,8 @@ class DeliveryRouteTest {
     @Test
     void assignRequiresBothIds() {
         DeliveryRoute r = plannedRoute();
-        assertThrows(BusinessRuleException.class, () -> r.assign(null, UUID.randomUUID()));
-        assertThrows(BusinessRuleException.class, () -> r.assign(UUID.randomUUID(), null));
+        assertThrows(BusinessRuleException.class, () -> r.assign(null, "veh-1"));
+        assertThrows(BusinessRuleException.class, () -> r.assign(DRIVER, null));
     }
 
     @Test
@@ -90,7 +97,7 @@ class DeliveryRouteTest {
         assertThrows(BusinessRuleException.class, planned::cancel);
 
         DeliveryRoute running = plannedRoute();
-        running.addDelivery(UUID.randomUUID(), addr(35, 10));
+        running.addDelivery(order(), addr(35, 10));
         assignAndStart(running);
         running.cancel();
         assertEquals(RouteStatus.CANCELLED, running.getStatus());
@@ -99,7 +106,7 @@ class DeliveryRouteTest {
     @Test
     void statusOnlyMovesForward() {
         DeliveryRoute r = plannedRoute();
-        Delivery d = r.addDelivery(UUID.randomUUID(), addr(35, 10));
+        Delivery d = r.addDelivery(order(), addr(35, 10));
         assignAndStart(r);
         assertThrows(BusinessRuleException.class, () -> d.advanceTo(DeliveryStatus.DELIVERED)); // skips IN_PROGRESS
         d.advanceTo(DeliveryStatus.IN_PROGRESS);
@@ -109,15 +116,15 @@ class DeliveryRouteTest {
     @Test
     void deliveryCannotMoveWhileRouteIsPlanned() {
         DeliveryRoute r = plannedRoute();
-        Delivery d = r.addDelivery(UUID.randomUUID(), addr(35, 10));
+        Delivery d = r.addDelivery(order(), addr(35, 10));
         assertThrows(BusinessRuleException.class, () -> d.advanceTo(DeliveryStatus.IN_PROGRESS));
     }
 
     @Test
     void routeCompletesWhenLastDeliveryIsDoneThenIsReadOnly() {
         DeliveryRoute r = plannedRoute();
-        Delivery d1 = r.addDelivery(UUID.randomUUID(), addr(35, 10));
-        Delivery d2 = r.addDelivery(UUID.randomUUID(), addr(34, 10));
+        Delivery d1 = r.addDelivery(order(), addr(35, 10));
+        Delivery d2 = r.addDelivery(order(), addr(34, 10));
         assignAndStart(r);
         d1.advanceTo(DeliveryStatus.IN_PROGRESS);
         d1.markDelivered();
@@ -127,14 +134,14 @@ class DeliveryRouteTest {
         d2.markFailed();
         assertEquals(RouteStatus.COMPLETED, r.getStatus());
         assertThrows(BusinessRuleException.class,
-                () -> d2.reportIncident(IncidentType.OTHER, "x", UUID.randomUUID()));
+                () -> d2.reportIncident(IncidentType.OTHER, "x", DRIVER));
         assertThrows(BusinessRuleException.class, r::cancel);
     }
 
     @Test
     void arrivalAndIncidentsAreRecorded() {
         DeliveryRoute r = plannedRoute();
-        Delivery d = r.addDelivery(UUID.randomUUID(), addr(35, 10));
+        Delivery d = r.addDelivery(order(), addr(35, 10));
         assignAndStart(r);
         assertThrows(BusinessRuleException.class, d::recordArrival); // still PENDING
         d.advanceTo(DeliveryStatus.IN_PROGRESS);
@@ -142,7 +149,7 @@ class DeliveryRouteTest {
         assertNotNull(d.getArrivalTime());
         assertEquals(DeliveryStatus.IN_PROGRESS, d.getStatus());
 
-        UUID driver = UUID.randomUUID();
+        UUID driver = DRIVER;
         d.reportIncident(IncidentType.DELAY, "traffic", driver);
         assertEquals(1, d.getIncidents().size());
         assertEquals(driver, d.getIncidents().get(0).getReportedBy());
@@ -151,9 +158,9 @@ class DeliveryRouteTest {
     @Test
     void optimizeOrdersStopsByNearestNeighbour() {
         DeliveryRoute r = plannedRoute(); // origin: Tunis
-        Delivery sfax = r.addDelivery(UUID.randomUUID(), addr(34.7406, 10.7603));
-        Delivery bizerte = r.addDelivery(UUID.randomUUID(), addr(37.2744, 9.8739));
-        Delivery sousse = r.addDelivery(UUID.randomUUID(), addr(35.8256, 10.6369));
+        Delivery sfax = r.addDelivery(order(), addr(34.7406, 10.7603));
+        Delivery bizerte = r.addDelivery(order(), addr(37.2744, 9.8739));
+        Delivery sousse = r.addDelivery(order(), addr(35.8256, 10.6369));
         double before = r.getEstimatedDistance();
 
         r.optimizeDeliveries();
@@ -169,8 +176,8 @@ class DeliveryRouteTest {
     @Test
     void removeDeliveryRenumbersSequence() {
         DeliveryRoute r = plannedRoute();
-        Delivery d1 = r.addDelivery(UUID.randomUUID(), addr(35, 10));
-        Delivery d2 = r.addDelivery(UUID.randomUUID(), addr(34, 10));
+        Delivery d1 = r.addDelivery(order(), addr(35, 10));
+        Delivery d2 = r.addDelivery(order(), addr(34, 10));
         ReflectionTestUtils.setField(d1, "id", UUID.randomUUID());
         r.removeDelivery(d1.getId());
         assertEquals(0, d2.getSequenceNumber());

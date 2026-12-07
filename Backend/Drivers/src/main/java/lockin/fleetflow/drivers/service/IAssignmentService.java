@@ -11,4 +11,5 @@ public interface IAssignmentService {
     List<AssignmentDTO> findAll();
     AssignmentDTO update(long idDriAss, DriverAssignment driverAssignment);
     void deleteById(long id);
+    AssignmentDTO createForDriver(AssignmentDTO assignmentDTO);
 }

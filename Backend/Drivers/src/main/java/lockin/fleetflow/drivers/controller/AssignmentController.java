@@ -32,6 +32,14 @@ public class AssignmentController
     @ResponseStatus(HttpStatus.CREATED)
     public AssignmentDTO addAssignment(@Valid @RequestBody AssignmentDTO adto) {return assSer.create(adto);}
 
+    @Operation(summary = "Add an Assignment with a certain Driver")
+    @PostMapping("/add/driver")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AssignmentDTO addWithDriver(@RequestBody AssignmentDTO adto){
+        return assSer.createForDriver(adto);
+    }
+
+
     @Operation(summary = "Call for a certain Assignment")
     @GetMapping("/{id}")
     @ApiResponse(responseCode = "201", description = "Assignment found")

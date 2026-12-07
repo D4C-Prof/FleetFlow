@@ -13,7 +13,7 @@ import java.util.UUID;
 public class RouteDTO {
     private UUID id;                 // read-only: set by the server
     private UUID driverId;           // read-only for now (set by "assign" later)
-    private UUID vehicleId;          // read-only for now
+    private String vehicleId;          // read-only for now
     @NotNull(message = "Origin is mandatory")
     @Valid
     private Address origin;
