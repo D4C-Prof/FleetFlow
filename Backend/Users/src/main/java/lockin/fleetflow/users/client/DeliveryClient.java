@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import java.util.UUID;
 
-// name = nom du service dans Eureka ; path inclut le context-path /api de Deliveries
 @FeignClient(name = "Deliveries", path = "/api/deliveries")
 public interface DeliveryClient {
 
