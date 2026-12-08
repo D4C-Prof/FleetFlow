@@ -5,5 +5,14 @@ public enum OrderStatus {
     CONFIRMED,
     IN_TRANSIT,
     DELIVERED,
-    CANCELLED
+    CANCELLED;
+
+    public boolean canTransitionTo(OrderStatus next) {
+        return switch (this) {
+            case PENDING -> next == CONFIRMED || next == IN_TRANSIT || next == CANCELLED;
+            case CONFIRMED -> next == IN_TRANSIT || next == CANCELLED;
+            case IN_TRANSIT -> next == DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
+    }
 }
