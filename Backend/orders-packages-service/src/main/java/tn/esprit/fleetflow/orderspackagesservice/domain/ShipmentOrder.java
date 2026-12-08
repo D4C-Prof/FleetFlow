@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.*;
+import java.util.UUID;
 
 @Entity
 @Table(name = "shipment_orders")
@@ -19,7 +20,7 @@ public class ShipmentOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Long customerId;
+    private UUID customerId;
 
     @Column(nullable = false)
     private LocalDateTime orderDate;
