@@ -20,4 +20,6 @@ public interface IUserService {
     UserDTO setActive(UUID id, boolean active);
 
     void delete(UUID id);
+
+    void registerCompletedRoute(UUID driverId);
 }
