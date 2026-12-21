@@ -14,6 +14,7 @@ import lockin.fleetflow.users.exception.ResourceNotFoundException;
 import lockin.fleetflow.users.repository.IUserRepository;
 import lockin.fleetflow.users.messaging.UserCreatedEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -94,6 +96,14 @@ public class UserServiceImpl implements IUserService {
         User user = getUser(id);
         checkNoUnfinishedDeliveries(user);
         userRepository.delete(user);
+    }
+
+    // Appelé par le consommateur RabbitMQ : une tournée du chauffeur est terminée
+    @Override
+    public void registerCompletedRoute(UUID driverId) {
+        userRepository.findById(driverId).ifPresentOrElse(
+                user -> user.setCompletedRoutes(user.getCompletedRoutes() + 1),
+                () -> log.warn("Tournée terminée ignorée : chauffeur {} introuvable", driverId));
     }
 
     // Appel synchrone vers Deliveries : seuls les chauffeurs sont concernés

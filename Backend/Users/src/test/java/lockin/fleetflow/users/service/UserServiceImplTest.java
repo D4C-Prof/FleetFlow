@@ -141,6 +141,26 @@ class UserServiceImplTest {
         assertEquals(Role.DRIVER, driver.getRole());
     }
 
+    @Test
+    void registerCompletedRouteIncrementsTheCounter() {
+        User driver = existingDriver();
+
+        userService.registerCompletedRoute(driver.getId());
+        userService.registerCompletedRoute(driver.getId());
+
+        assertEquals(2, driver.getCompletedRoutes());
+    }
+
+    @Test
+    void registerCompletedRouteIgnoresAnUnknownDriver() {
+        UUID id = UUID.randomUUID();
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
+
+        userService.registerCompletedRoute(id);
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
     private User existingDriver() {
         UUID id = UUID.randomUUID();
         User driver = User.builder().id(id).role(Role.DRIVER).build();

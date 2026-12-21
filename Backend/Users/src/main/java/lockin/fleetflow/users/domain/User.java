@@ -38,6 +38,11 @@ public class User {
     @Builder.Default
     private boolean active = true;
 
+    // Mis à jour par le message route.completed envoyé par Deliveries
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    @Builder.Default
+    private int completedRoutes = 0;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
