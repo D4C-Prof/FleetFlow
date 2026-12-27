@@ -82,6 +82,44 @@ public class ExternalServices {
         }
     }
 
+public void assertDriverVehicleAssignment(UUID driverId, String vehicleId) {
+
+    if (driversEnabled) {
+        var all = call("Drivers", "Assignments",
+                assignments::getAssignments);
+
+        boolean active = all.stream().anyMatch(a ->
+                driverId.equals(a.idDriver())
+                && vehicleId.equals(a.idVehicle())
+                && "Active".equalsIgnoreCase(a.status()));
+
+        if (!active) {
+            throw new BusinessRuleException(
+                    "Driver has no ACTIVE assignment with vehicle " + vehicleId);
+        }
+    }
+
+    if (vehiclesEnabled) {
+        VehicleDTO vehicle = call("Vehicles",
+                "Vehicle " + vehicleId,
+                () -> vehicles.getVehicle(vehicleId));
+
+        boolean available =
+                "Available".equalsIgnoreCase(vehicle.status());
+
+        boolean assigned =
+                driversEnabled
+                && "inUse".equalsIgnoreCase(vehicle.status());
+
+        if (!available && !assigned) {
+            throw new BusinessRuleException(
+                    "Vehicle " + vehicleId
+                    + " is not usable (status: "
+                    + vehicle.status() + ")");
+        }
+    }
+}
+
     private static boolean isActiveFor(AssignmentDTO a, UUID driverId) {
         return driverId.equals(a.idDriver()) && "Active".equalsIgnoreCase(a.status());
     }

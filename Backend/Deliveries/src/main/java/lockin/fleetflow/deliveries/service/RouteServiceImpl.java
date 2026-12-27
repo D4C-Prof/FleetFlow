@@ -94,8 +94,7 @@ public class RouteServiceImpl implements IRouteService {
     @Override
     public RouteDTO assignRoute(UUID routeId, UUID driverId, String vehicleId) {
         DeliveryRoute route = getOrThrow(routeId);
-        external.assertDriverHasActiveAssignment(driverId); // MS4
-        external.assertVehicleAvailable(vehicleId);          // MS3
+        external.assertDriverVehicleAssignment(driverId, vehicleId);
         route.assign(driverId, vehicleId);
         return map.toDTO(route);
     }
