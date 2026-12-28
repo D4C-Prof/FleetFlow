@@ -30,6 +30,7 @@ public class ApiGatewayApplication {
                 .route("storage", r -> r.path("/api/warehouses/**", "/api/bays/**", "/api/allocations/**", "/api/audit-logs/**").uri("lb://Storage"))
                 .route("deliveries-routes", r -> r.path("/api/routes/**").uri("lb://Deliveries"))
                 .route("deliveries", r -> r.path("/api/deliveries/**").uri("lb://Deliveries"))
+                .route("returns", r -> r.path("/api/returns/**").uri("lb://Returns"))
                 .build();
     }
 
