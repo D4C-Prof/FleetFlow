@@ -5,9 +5,9 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-/** MS3 Vehicles (no context path). Mirrors VehicleController (/vehicles). */
+/** MS3 Vehicles (servlet path /vmapi). Mirrors VehicleController (/vmapi/vehicles). */
 @FeignClient(name = "${fleetflow.clients.vehicles.name:Vehicles}",
-        url = "${fleetflow.clients.vehicles.url:}", path = "/vehicles")
+        url = "${fleetflow.clients.vehicles.url:}", path = "/vmapi/vehicles")
 public interface VehicleAPI {
 
     @GetMapping("/{id}")

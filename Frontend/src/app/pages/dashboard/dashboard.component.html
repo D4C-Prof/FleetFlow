@@ -1,0 +1,116 @@
+<div class="page-header">
+  <div>
+    <h1>FleetFlow Overview</h1>
+    <p class="page-subtitle">Live telemetry aggregated from all 6 microservices through API Gateway</p>
+  </div>
+  <button class="btn btn-primary" (click)="refresh()" [disabled]="loading()">
+    {{ loading() ? 'Refreshing...' : 'Refresh All' }}
+  </button>
+</div>
+
+<div class="grid-stats">
+  <div class="stat-card">
+    <div class="stat-label">Users & Drivers</div>
+    <div class="stat-value">{{ users() !== null ? users()!.length : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ users() !== null ? activeDriversCount() + ' active drivers' : 'Users service unreachable' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Shipment Orders</div>
+    <div class="stat-value">{{ orderStats() !== null ? orderStats()!.totalOrders : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ orderStats() !== null ? orderStats()!.ordersLast30Days + ' in last 30 days' : 'Orders service unreachable' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Fleet Vehicles</div>
+    <div class="stat-value">{{ vehicles() !== null ? vehicles()!.length : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ vehicles() !== null ? availableVehiclesCount() + ' available · ' + ongoingMaintenancesCount() + ' maintenances' : 'Vehicles service unreachable' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Driver Assignments</div>
+    <div class="stat-value">{{ assignments() !== null ? assignments()!.length : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ assignments() !== null ? activeAssignmentsCount() + ' currently active' : 'Drivers service unreachable' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Delivery Routes</div>
+    <div class="stat-value">{{ routes() !== null ? routes()!.length : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ routes() !== null ? activeRoutesCount() + ' in progress' : 'Deliveries service unreachable' }}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Warehouses</div>
+    <div class="stat-value">{{ capacities() !== null ? capacities()!.length : 'Offline' }}</div>
+    <div class="stat-sub">
+      {{ capacities() !== null ? 'Storage capacity monitored' : 'Storage service unreachable' }}
+    </div>
+  </div>
+</div>
+
+<div class="split-2">
+  <section class="card">
+    <div class="card-title">
+      <span>Order Status Breakdown</span>
+      <a class="btn btn-sm" routerLink="/orders">Open Orders</a>
+    </div>
+    @if (orderStats() === null) {
+      <div class="empty-state">Orders service is offline.</div>
+    } @else if (orderStatusEntries().length === 0) {
+      <div class="empty-state">No orders recorded yet.</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of orderStatusEntries(); track row.status) {
+              <tr>
+                <td><span class="badge badge-info">{{ row.status }}</span></td>
+                <td><strong>{{ row.count }}</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <span>Warehouse Capacity</span>
+      <a class="btn btn-sm" routerLink="/storage">Open Storage</a>
+    </div>
+    @if (capacities() === null) {
+      <div class="empty-state">Storage service is offline.</div>
+    } @else if (capacities()!.length === 0) {
+      <div class="empty-state">No warehouses configured yet.</div>
+    } @else {
+      @for (w of capacities()!; track w.warehouseId) {
+        <div class="mb-1">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.25rem;">
+            <strong>{{ w.warehouseName }}</strong>
+            <span class="mono">{{ w.occupiedCapacity }} / {{ w.totalCapacity }} ({{ w.occupancyRatePercent }}%)</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" [style.width.%]="w.occupancyRatePercent"></div>
+          </div>
+        </div>
+      }
+    }
+  </section>
+</div>

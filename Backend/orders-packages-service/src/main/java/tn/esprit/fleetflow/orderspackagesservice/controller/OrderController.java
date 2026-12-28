@@ -13,6 +13,7 @@ import tn.esprit.fleetflow.orderspackagesservice.dto.OrderRequest;
 import tn.esprit.fleetflow.orderspackagesservice.dto.OrderStatisticsResponse;
 import tn.esprit.fleetflow.orderspackagesservice.dto.PackageRequest;
 import tn.esprit.fleetflow.orderspackagesservice.service.OrderService;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -27,7 +28,8 @@ public class OrderController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ShipmentOrder>> getAllOrders(@RequestParam(required = false) Long customerId) {
+    public ResponseEntity<List<ShipmentOrder>> getAllOrders(
+            @RequestParam(required = false) UUID customerId) {
         return ResponseEntity.ok(orderService.getAllOrders(customerId));
     }
 
@@ -46,13 +48,18 @@ public class OrderController {
         return ResponseEntity.ok(orderService.cancelOrder(id));
     }
 
+    @PatchMapping("/{id}/confirm")
+    public ResponseEntity<ShipmentOrder> confirmOrder(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.confirmOrder(id));
+    }
+
     @PostMapping("/{id}/packages")
     public ResponseEntity<Package> addPackage(@PathVariable Long id, @Valid @RequestBody PackageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.addPackageToOrder(id, request));
     }
 
     @GetMapping("/{id}/tracking")
-    public ResponseEntity trackOrder(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> trackOrder(@PathVariable Long id) {
         return ResponseEntity.ok(orderService.trackOrder(id));
     }
 

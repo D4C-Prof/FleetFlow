@@ -1,0 +1,198 @@
+<div class="page-header">
+  <div>
+    <h1>Fleet & Maintenance</h1>
+    <p class="page-subtitle">Manage vehicles & maintenance records via <span class="mono">/vmapi/vehicles</span> & <span class="mono">/vmapi/maintenances</span></p>
+  </div>
+  <button class="btn" (click)="loadAll()">Refresh</button>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn" [class.active]="tab() === 'vehicles'" (click)="tab.set('vehicles')">Vehicles</button>
+  <button class="tab-btn" [class.active]="tab() === 'maintenances'" (click)="tab.set('maintenances')">Maintenances</button>
+  <button class="tab-btn" [class.active]="tab() === 'assignments'" (click)="tab.set('assignments'); loadAsyncDriverAssignments()">Linked Driver Assignments</button>
+</div>
+
+@if (tab() === 'vehicles') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingVehicleId() ? 'Edit Vehicle' : 'Register Vehicle' }}</span>
+      @if (editingVehicleId()) { <button class="btn btn-sm" (click)="cancelVehicleEdit()">Cancel</button> }
+    </div>
+    <form (ngSubmit)="submitVehicle()" #vForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field"><label>Registration *</label><input name="vreg" [(ngModel)]="vehicleForm.registration" required placeholder="138 Tun 41925" /></div>
+        <div class="form-field"><label>Brand *</label><input name="vbrand" [(ngModel)]="vehicleForm.brand" required placeholder="Ford" /></div>
+        <div class="form-field"><label>Model *</label><input name="vmod" [(ngModel)]="vehicleForm.model" required placeholder="Transit" /></div>
+        <div class="form-field"><label>Year *</label><input name="vyear" type="number" min="1980" [(ngModel)]="vehicleForm.year" required /></div>
+        <div class="form-field"><label>Mileage *</label><input name="vmil" type="number" min="0" [(ngModel)]="vehicleForm.mileage" required /></div>
+        <div class="form-field">
+          <label>Status *</label>
+          <select name="vstat" [(ngModel)]="vehicleForm.status" required>
+            @for (s of vehicleStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="vForm.invalid">
+        {{ editingVehicleId() ? 'Update Vehicle' : 'Add Vehicle' }}
+      </button>
+    </form>
+  </section>
+
+  @if (readiness()) {
+    <section class="card mb-1" style="border-color: var(--ff-primary);">
+      <div class="card-title">
+        <span>Readiness Check: {{ readiness()!.vehicle.registration }}</span>
+        <button class="btn btn-sm" (click)="readiness.set(null)">Close</button>
+      </div>
+      <p style="margin:0;">
+        Status: <span class="badge" [class]="vehicleBadge(readiness()!.vehicle.status)">{{ readiness()!.vehicle.status }}</span> ·
+        Ongoing Maintenance: <strong>{{ readiness()!.hasOngoingMaintenance ? 'Yes' : 'No' }}</strong> ·
+        Ready for Assignment: <span class="badge" [class.badge-success]="readiness()!.readyForAssignment" [class.badge-danger]="!readiness()!.readyForAssignment">{{ readiness()!.readyForAssignment ? 'READY' : 'NOT READY' }}</span>
+      </p>
+    </section>
+  }
+
+  <section class="card">
+    <div class="toolbar">
+      <select [(ngModel)]="statusFilter" style="width:180px;">
+        <option value="">All Statuses</option>
+        @for (s of vehicleStatuses; track s) { <option [value]="s">{{ s }}</option> }
+      </select>
+      <input [(ngModel)]="brandFilter" placeholder="Filter by brand" style="width:160px;" />
+      <button class="btn btn-sm" (click)="loadVehicles()">Filter</button>
+
+      <div style="margin-left:auto; display:flex; gap:0.4rem;">
+        <input [(ngModel)]="regSearch" placeholder="Lookup registration" style="width:180px;" />
+        <button class="btn btn-sm btn-primary" (click)="lookupByReg()">Find</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Registration</th><th>Vehicle</th><th>Year</th><th>Mileage</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (v of vehicles(); track v.id) {
+            <tr>
+              <td class="mono">{{ v.id | slice:0:8 }}…</td>
+              <td><strong>{{ v.registration }}</strong></td>
+              <td>{{ v.brand }} {{ v.model }}</td>
+              <td>{{ v.year }}</td>
+              <td>{{ v.mileage }} km</td>
+              <td><span class="badge" [class]="vehicleBadge(v.status)">{{ v.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="checkReadiness(v)">Readiness</button>
+                <button class="btn btn-sm" (click)="editVehicle(v)">Edit</button>
+                <button class="btn btn-sm btn-danger" (click)="deleteVehicle(v)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'maintenances') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingMaintId() ? 'Edit Maintenance' : 'Schedule / Log Maintenance' }}</span>
+      @if (editingMaintId()) { <button class="btn btn-sm" (click)="cancelMaintEdit()">Cancel</button> }
+    </div>
+    <form (ngSubmit)="submitMaintenance()" #mForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Vehicle *</label>
+          <select name="mveh" [(ngModel)]="maintForm.vehicleId" required>
+            @for (v of vehicles(); track v.id) { <option [value]="v.id">{{ v.registration }} ({{ v.brand }} {{ v.model }})</option> }
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Type *</label>
+          <select name="mtype" [(ngModel)]="maintForm.type" required>
+            @for (t of maintenanceTypes; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Status *</label>
+          <select name="mstat" [(ngModel)]="maintForm.status" required>
+            @for (s of maintenanceStatuses; track s) { <option [value]="s">{{ s }}</option> }
+          </select>
+        </div>
+        <div class="form-field"><label>Date *</label><input name="mdate" type="datetime-local" [(ngModel)]="maintForm.maintenanceDate" required /></div>
+        <div class="form-field"><label>Cost *</label><input name="mcost" type="number" step="0.01" min="0" [(ngModel)]="maintForm.cost" required /></div>
+        <div class="form-field"><label>Description</label><input name="mdesc" [(ngModel)]="maintForm.description" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="mForm.invalid">
+        {{ editingMaintId() ? 'Update Maintenance' : 'Save Maintenance' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <select [(ngModel)]="maintStatusFilter" style="width:170px;">
+        <option value="">All Statuses</option>
+        @for (s of maintenanceStatuses; track s) { <option [value]="s">{{ s }}</option> }
+      </select>
+      <select [(ngModel)]="maintTypeFilter" style="width:170px;">
+        <option value="">All Types</option>
+        @for (t of maintenanceTypes; track t) { <option [value]="t">{{ t }}</option> }
+      </select>
+      <button class="btn btn-sm" (click)="loadMaintenances()">Filter</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Vehicle ID</th><th>Type</th><th>Description</th><th>Date</th><th>Cost</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (m of maintenances(); track m.id) {
+            <tr>
+              <td class="mono">{{ m.vehicleId | slice:0:8 }}…</td>
+              <td><span class="badge badge-purple">{{ m.type }}</span></td>
+              <td>{{ m.description || '—' }}</td>
+              <td>{{ m.maintenanceDate | date:'short' }}</td>
+              <td>{{ m.cost }}</td>
+              <td><span class="badge badge-info">{{ m.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-sm" (click)="editMaintenance(m)">Edit</button>
+                <button class="btn btn-sm btn-danger" (click)="deleteMaintenance(m)">Delete</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
+
+@if (tab() === 'assignments') {
+  <section class="card">
+    <div class="card-title">
+      <span>Driver Assignments (Async from Vehicles → Drivers)</span>
+      <button class="btn btn-sm" (click)="loadAsyncDriverAssignments()">Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Driver ID</th><th>Vehicle ID</th><th>Start</th><th>End</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          @for (a of driverAssignments(); track a.idDriAss) {
+            <tr>
+              <td class="mono">#{{ a.idDriAss }}</td>
+              <td class="mono">{{ a.idDriver | slice:0:8 }}…</td>
+              <td class="mono">{{ a.idVehicle }}</td>
+              <td>{{ a.startDate | date:'short' }}</td>
+              <td>{{ a.endDate | date:'short' }}</td>
+              <td><span class="badge badge-info">{{ a.status }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

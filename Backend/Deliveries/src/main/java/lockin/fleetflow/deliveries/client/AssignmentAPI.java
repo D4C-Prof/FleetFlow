@@ -7,12 +7,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import java.util.List;
 
 /**
- * MS4 Drivers (context path /api). MS4 has no "active assignment of a driver" endpoint yet, so we read
+ * MS4 Drivers (context path /api/drivers). MS4 has no "active assignment of a driver" endpoint yet, so we read
  * the list and filter in ExternalServices. Replace by a dedicated endpoint when MS4 offers one.
  */
-@FeignClient(name = "Drivers")
+@FeignClient(name = "${fleetflow.clients.drivers.name:Drivers}",
+        url = "${fleetflow.clients.drivers.url:}")
 public interface AssignmentAPI {
 
-    @GetMapping("/api/drivers")
+    @GetMapping("/api/drivers/Assignments")
     List<AssignmentDTO> getAssignments();
 }

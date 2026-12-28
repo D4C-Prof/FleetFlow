@@ -27,6 +27,12 @@ public class HistoryController
     @GetMapping
     public List<HistoryDTO> findAll(){return hisSer.findAll();}
 
+    @Operation(summary = "List history records for a specific assignment")
+    @GetMapping("/assignment/{assignmentId}")
+    public List<HistoryDTO> findByAssignment(@PathVariable long assignmentId) {
+        return hisSer.findByAssignmentId(assignmentId);
+    }
+
     @Operation(summary = "Add a History")
     @PostMapping("/add")
     @ResponseStatus(HttpStatus.CREATED)

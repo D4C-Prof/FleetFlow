@@ -14,10 +14,11 @@ public record UserDTO(
         String phone,
         Role role,
         boolean active,
+        int completedRoutes,
         LocalDateTime createdAt
 ) {
     public static UserDTO from(User user) {
         return new UserDTO(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail(),
-                user.getPhone(), user.getRole(), user.isActive(), user.getCreatedAt());
+                user.getPhone(), user.getRole(), user.isActive(), user.getCompletedRoutes(), user.getCreatedAt());
     }
 }

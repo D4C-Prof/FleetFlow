@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.List;
 
-@FeignClient(name = "Drivers", path = "/api/Assignments")
+@FeignClient(name = "Drivers", path = "/api/drivers/Assignments")
 public interface IDriverClient {
 
     @GetMapping

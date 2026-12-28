@@ -1,0 +1,250 @@
+<div class="page-header">
+  <div>
+    <h1>Routes & Deliveries</h1>
+    <p class="page-subtitle">Route planning, stop optimization, dispatch & driver execution via <span class="mono">/api/routes</span> & <span class="mono">/api/deliveries</span></p>
+  </div>
+  <button class="btn" (click)="loadAll()">Refresh</button>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn" [class.active]="tab() === 'planner'" (click)="tab.set('planner')">Route Planner</button>
+  <button class="tab-btn" [class.active]="tab() === 'driver'" (click)="tab.set('driver'); loadDriverDashboard()">Driver Execution & Incidents</button>
+</div>
+
+@if (tab() === 'planner') {
+  <section class="card mb-1">
+    <div class="card-title">
+      <span>{{ editingRouteId() ? 'Edit Planned Route' : 'Create Delivery Route' }}</span>
+      @if (editingRouteId()) { <button class="btn btn-sm" (click)="editingRouteId.set(null)">Cancel</button> }
+    </div>
+    <form (ngSubmit)="submitRoute()" #rForm="ngForm">
+      <div class="form-grid">
+        <div class="form-field"><label>Origin Street *</label><input name="ostr" [(ngModel)]="routeForm.origin.street" required /></div>
+        <div class="form-field"><label>Origin City *</label><input name="ocity" [(ngModel)]="routeForm.origin.city" required /></div>
+        <div class="form-field"><label>Postal Code</label><input name="opost" [(ngModel)]="routeForm.origin.postalCode" /></div>
+        <div class="form-field"><label>Latitude *</label><input name="olat" type="number" step="0.0001" [(ngModel)]="routeForm.origin.latitude" required /></div>
+        <div class="form-field"><label>Longitude *</label><input name="olng" type="number" step="0.0001" [(ngModel)]="routeForm.origin.longitude" required /></div>
+        <div class="form-field"><label>Scheduled Date *</label><input name="rdate" type="datetime-local" [(ngModel)]="routeForm.scheduledDate" required /></div>
+      </div>
+      <button type="submit" class="btn btn-primary mt-1" [disabled]="rForm.invalid">
+        {{ editingRouteId() ? 'Update Route' : 'Create Route' }}
+      </button>
+    </form>
+  </section>
+
+  <div class="split-2">
+    <section class="card">
+      <div class="card-title"><span>All Routes ({{ routes().length }})</span></div>
+      @if (routes().length === 0) {
+        <div class="empty-state">No delivery routes created yet.</div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Origin</th><th>Scheduled</th><th>Stops</th><th>Dist (km)</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (r of routes(); track r.id) {
+                <tr [style.background]="selectedRoute()?.id === r.id ? '#eff6ff' : ''">
+                  <td><strong>{{ r.origin.city }}</strong><div style="font-size:0.75rem; color:var(--ff-text-muted);">{{ r.origin.street }}</div></td>
+                  <td>{{ r.scheduledDate | date:'short' }}</td>
+                  <td>{{ r.deliveries?.length || 0 }}</td>
+                  <td>{{ r.estimatedDistance ? (r.estimatedDistance | number:'1.1-1') : '0' }}</td>
+                  <td><span class="badge badge-info">{{ r.status }}</span></td>
+                  <td class="actions-cell">
+                    <button class="btn btn-sm btn-primary" (click)="selectRoute(r)">Manage</button>
+                    @if (r.status === 'PLANNED') {
+                      <button class="btn btn-sm" (click)="editRoute(r)">Edit</button>
+                      <button class="btn btn-sm btn-danger" (click)="deleteRoute(r)">Delete</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-title"><span>Route Workspace</span></div>
+      @if (!selectedRoute()) {
+        <div class="empty-state">Select a route to add stops, optimize, assign, or start it.</div>
+      } @else {
+        <div class="mb-1">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>{{ selectedRoute()!.origin.city }} · {{ selectedRoute()!.status }}</strong>
+            <span class="mono">{{ selectedRoute()!.estimatedDistance | number:'1.1-1' }} km</span>
+          </div>
+          @if (routeProgress()) {
+            <div class="mt-1">
+              <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                <span>Completion Progress</span>
+                <strong>{{ routeProgress()!.percentComplete }}% ({{ routeProgress()!.totalDeliveries }} stops)</strong>
+              </div>
+              <div class="progress-bar mt-1"><div class="progress-fill" [style.width.%]="routeProgress()!.percentComplete"></div></div>
+            </div>
+          }
+        </div>
+
+        @if (selectedRoute()!.status === 'PLANNED') {
+          <div class="mb-1" style="padding:0.75rem; background:var(--ff-surface-muted); border-radius:8px;">
+            <strong style="font-size:0.85rem;">Assign Driver & Vehicle</strong>
+            <div class="form-grid mt-1">
+              <select [(ngModel)]="assignForm.driverId">
+                @for (d of drivers(); track d.id) { <option [value]="d.id">{{ d.firstName }} {{ d.lastName }}</option> }
+              </select>
+              <select [(ngModel)]="assignForm.vehicleId">
+                @for (v of vehicles(); track v.id) { <option [value]="v.id">{{ v.registration }} ({{ v.status }})</option> }
+              </select>
+              <button class="btn btn-primary btn-sm" (click)="assignSelected()">Assign</button>
+            </div>
+          </div>
+
+          <div class="mb-1" style="padding:0.75rem; background:var(--ff-surface-muted); border-radius:8px;">
+            <strong style="font-size:0.85rem;">Add Stop (Order Delivery)</strong>
+            <form (ngSubmit)="addDeliveryToRoute()" class="mt-1">
+              <div class="form-grid">
+                <div class="form-field">
+                  <label>Order ID</label>
+                  <input name="doid" type="number" [(ngModel)]="addDeliveryForm.orderId" required />
+                </div>
+                <div class="form-field"><label>Street</label><input name="dstr" [(ngModel)]="addDeliveryForm.deliveryAddress.street" required /></div>
+                <div class="form-field"><label>City</label><input name="dcity" [(ngModel)]="addDeliveryForm.deliveryAddress.city" required /></div>
+                <div class="form-field"><label>Lat</label><input name="dlat" type="number" step="0.0001" [(ngModel)]="addDeliveryForm.deliveryAddress.latitude" required /></div>
+                <div class="form-field"><label>Lng</label><input name="dlng" type="number" step="0.0001" [(ngModel)]="addDeliveryForm.deliveryAddress.longitude" required /></div>
+              </div>
+              <button type="submit" class="btn btn-sm btn-primary mt-1">+ Add Stop</button>
+            </form>
+          </div>
+        }
+
+        <div class="toolbar">
+          @if (selectedRoute()!.status === 'PLANNED') {
+            <button class="btn btn-sm" (click)="optimizeSelected()">Optimize Stops</button>
+            <button class="btn btn-sm btn-success" (click)="startSelected()">Start Route</button>
+          }
+          @if (selectedRoute()!.status === 'PLANNED' || selectedRoute()!.status === 'IN_PROGRESS') {
+            <button class="btn btn-sm btn-danger" (click)="cancelSelected()">Cancel Route</button>
+          }
+        </div>
+
+        <h4 style="font-size:0.85rem; margin-bottom:0.5rem;">Stops ({{ selectedRoute()!.deliveries?.length || 0 }})</h4>
+        @for (d of selectedRoute()!.deliveries ?? []; track d.id) {
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-top:1px solid var(--ff-border);">
+            <div>
+              <strong>#{{ d.sequenceNumber + 1 }}</strong> Order #{{ d.orderId }} — {{ d.deliveryAddress.city }} ({{ d.deliveryAddress.street }})
+            </div>
+            <div class="actions-cell">
+              <span class="badge badge-info">{{ d.status }}</span>
+              @if (selectedRoute()!.status === 'PLANNED') {
+                <button class="btn btn-sm btn-danger" (click)="removeDelivery(d.id)">Remove</button>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+}
+
+@if (tab() === 'driver') {
+  <section class="card mb-1">
+    <div class="toolbar" style="margin-bottom:0;">
+      <label style="font-weight:600;">Acting Driver:</label>
+      <select [(ngModel)]="selectedDriverId" style="width:280px;">
+        @for (d of drivers(); track d.id) {
+          <option [value]="d.id">{{ d.firstName }} {{ d.lastName }} ({{ d.id | slice:0:8 }})</option>
+        }
+      </select>
+      <button class="btn btn-primary" (click)="loadDriverDashboard()">Load Driver Dashboard (Async)</button>
+    </div>
+  </section>
+
+  @if (driverDashboard()) {
+    <div class="grid-stats">
+      <div class="stat-card">
+        <div class="stat-label">Completed Deliveries</div>
+        <div class="stat-value">{{ driverDashboard()!.statistics.completedDeliveries }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Delayed Deliveries</div>
+        <div class="stat-value">{{ driverDashboard()!.statistics.delayedDeliveries }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Incidents Count</div>
+        <div class="stat-value">{{ driverDashboard()!.statistics.incidentsCount }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Assigned Routes</div>
+        <div class="stat-value">{{ driverDashboard()!.routes.length }}</div>
+      </div>
+    </div>
+
+    <div class="split-2">
+      <section class="card">
+        <div class="card-title"><span>Assigned Deliveries ({{ driverDashboard()!.deliveries.length }})</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order</th><th>Destination</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              @for (d of driverDashboard()!.deliveries; track d.id) {
+                <tr>
+                  <td class="mono">#{{ d.orderId }}</td>
+                  <td>{{ d.deliveryAddress.city }} · {{ d.deliveryAddress.street }}</td>
+                  <td><span class="badge badge-info">{{ d.status }}</span></td>
+                  <td class="actions-cell">
+                    @if (d.status === 'PENDING') {
+                      <button class="btn btn-sm btn-primary" (click)="advanceDelivery(d, 'IN_PROGRESS')">Start</button>
+                    }
+                    @if (d.status === 'IN_PROGRESS') {
+                      <button class="btn btn-sm btn-success" (click)="advanceDelivery(d, 'DELIVERED')">Delivered</button>
+                      <button class="btn btn-sm btn-danger" (click)="advanceDelivery(d, 'FAILED')">Failed</button>
+                    }
+                    @if (d.status === 'FAILED') {
+                      <button class="btn btn-sm btn-warning" (click)="advanceDelivery(d, 'RESCHEDULED')">Reschedule</button>
+                    }
+                    <button class="btn btn-sm" (click)="openIncidentBox(d.id)">Incidents</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>Incidents for Delivery</span></div>
+        @if (!incidentForm.deliveryId) {
+          <div class="empty-state">Click "Incidents" on a delivery to view or report an incident.</div>
+        } @else {
+          <form (ngSubmit)="submitIncident()" class="mb-1">
+            <div class="form-grid">
+              <div class="form-field">
+                <label>Type</label>
+                <select name="itype" [(ngModel)]="incidentForm.type">
+                  @for (t of incidentTypes; track t) { <option [value]="t">{{ t }}</option> }
+                </select>
+              </div>
+              <div class="form-field">
+                <label>Description</label>
+                <input name="idesc" [(ngModel)]="incidentForm.description" placeholder="Details..." />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-warning btn-sm mt-1">Report Incident</button>
+          </form>
+
+          @if (selectedDeliveryIncidents()) {
+            @for (inc of selectedDeliveryIncidents()!.list; track $index) {
+              <div style="padding:0.5rem 0; border-top:1px solid var(--ff-border);">
+                <span class="badge badge-danger">{{ inc.type }}</span>
+                <span style="margin-left:0.5rem;">{{ inc.description || 'No description' }}</span>
+                <div style="font-size:0.75rem; color:var(--ff-text-muted);">{{ inc.reportedAt | date:'short' }}</div>
+              </div>
+            }
+          }
+        }
+      </section>
+    </div>
+  }
+}

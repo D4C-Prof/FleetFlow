@@ -27,6 +27,12 @@ public class HiccupController
     @GetMapping
     public List<HiccupDTO> findAll(){return hicSer.findAll();}
 
+    @Operation(summary = "List hiccups for a specific driver")
+    @GetMapping("/driver/{driverId}")
+    public List<HiccupDTO> findByDriver(@PathVariable long driverId) {
+        return hicSer.findByDriverId(driverId);
+    }
+
     @Operation(summary = "Add a hiccup")
     @PostMapping("/add")
     @ResponseStatus(HttpStatus.CREATED)
