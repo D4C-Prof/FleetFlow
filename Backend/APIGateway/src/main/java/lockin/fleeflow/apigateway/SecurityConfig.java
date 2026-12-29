@@ -29,6 +29,11 @@ public class SecurityConfig {
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/eureka/**").permitAll()
+                        .pathMatchers(HttpMethod.GET,
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/webjars/**",
+                                "/v3/api-docs/**").permitAll()
                         // Lecture : user ou admin
                         .pathMatchers(HttpMethod.GET, "/**").hasAnyRole("user", "admin")
                         // Ajout, modification, suppression : admin seulement
