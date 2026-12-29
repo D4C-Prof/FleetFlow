@@ -14,7 +14,6 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AllocatePackageRequest {
-    @NotNull(message = "Package ID is mandatory")
     private Long idPackage;
 
     private String packageBarcode;

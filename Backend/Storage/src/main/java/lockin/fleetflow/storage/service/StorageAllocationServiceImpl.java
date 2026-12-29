@@ -1,15 +1,20 @@
 package lockin.fleetflow.storage.service;
 
+import feign.FeignException;
+import lockin.fleetflow.storage.client.PackageClient;
 import lockin.fleetflow.storage.domain.*;
 import lockin.fleetflow.storage.dto.AllocatePackageRequest;
 import lockin.fleetflow.storage.dto.IMapper;
+import lockin.fleetflow.storage.dto.PackageResponse;
 import lockin.fleetflow.storage.dto.StorageAllocationDTO;
 import lockin.fleetflow.storage.exception.BusinessRuleException;
 import lockin.fleetflow.storage.exception.ResourceNotFoundException;
+import lockin.fleetflow.storage.messaging.PackageAllocatedEvent;
 import lockin.fleetflow.storage.repository.IStorageAllocationRepository;
 import lockin.fleetflow.storage.repository.IStorageBayRepository;
 import lockin.fleetflow.storage.repository.IWarehouseRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +30,27 @@ public class StorageAllocationServiceImpl implements IStorageAllocationService {
     private final IWarehouseRepository warehouseRepo;
     private final IAuditLogService auditService;
     private final IMapper map;
+    private final PackageClient packageClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
     public StorageAllocationDTO allocatePackage(AllocatePackageRequest request) {
+        Long packageId = request.getIdPackage();
+        String barcode = request.getPackageBarcode() != null ? request.getPackageBarcode().trim() : null;
+
+        if (barcode != null && !barcode.isEmpty()) {
+            PackageResponse pkg = fetchPackageByBarcode(barcode);
+            if (pkg.getId() != null) {
+                packageId = pkg.getId();
+                request.setIdPackage(packageId);
+            }
+        }
+
+        if (packageId == null) {
+            throw new BusinessRuleException("Package ID or package barcode is mandatory");
+        }
+
         StorageBay bay = bayRepo.findById(request.getStorageBayId())
                 .orElseThrow(() -> new ResourceNotFoundException("Storage Bay", request.getStorageBayId()));
 
@@ -38,9 +60,9 @@ public class StorageAllocationServiceImpl implements IStorageAllocationService {
                     "Cannot allocate package to inactive warehouse " + warehouse.getId());
         }
 
-        if (allocationRepo.findFirstByIdPackageAndReleasedAtIsNull(request.getIdPackage()).isPresent()) {
+        if (allocationRepo.findFirstByIdPackageAndReleasedAtIsNull(packageId).isPresent()) {
             throw new BusinessRuleException(
-                    "Package " + request.getIdPackage() + " is already allocated in a storage bay");
+                    "Package " + packageId + " is already allocated in a storage bay");
         }
 
         String previousBayStatus = bay.getStatus().name();
@@ -52,8 +74,8 @@ public class StorageAllocationServiceImpl implements IStorageAllocationService {
         }
 
         StorageAllocation allocation = new StorageAllocation();
-        allocation.setIdPackage(request.getIdPackage());
-        allocation.setPackageBarcode(request.getPackageBarcode());
+        allocation.setIdPackage(packageId);
+        allocation.setPackageBarcode(barcode != null && !barcode.isEmpty() ? barcode : null);
         allocation.setAllocatedAt(LocalDateTime.now());
         allocation.setReleasedAt(null);
         allocation.setOccupiedVolume(request.getOccupiedVolume());
@@ -72,9 +94,33 @@ public class StorageAllocationServiceImpl implements IStorageAllocationService {
                 previousBayStatus,
                 bay.getStatus().name(),
                 request.getPerformedBy(),
-                "Allocated package " + request.getIdPackage() + " (volume=" + request.getOccupiedVolume()
+                "Allocated package " + packageId + " (volume=" + request.getOccupiedVolume()
                         + ") to bay '" + bay.getBayCode() + "'");
+
+        eventPublisher.publishEvent(new PackageAllocatedEvent(
+                saved.getIdPackage(),
+                saved.getPackageBarcode(),
+                warehouse.getId(),
+                warehouse.getName(),
+                bay.getBayCode(),
+                saved.getAllocatedAt()));
+
         return map.toDTO(saved);
+    }
+
+    private PackageResponse fetchPackageByBarcode(String barcode) {
+        try {
+            PackageResponse pkg = packageClient.getByBarcode(barcode);
+            if (pkg == null) {
+                throw new ResourceNotFoundException("Package not found in Orders for barcode: " + barcode);
+            }
+            return pkg;
+        } catch (FeignException.NotFound ex) {
+            throw new ResourceNotFoundException("Package not found in Orders for barcode: " + barcode);
+        } catch (FeignException ex) {
+            throw new BusinessRuleException(
+                    "Unable to verify package barcode '" + barcode + "' with orders-packages-service");
+        }
     }
 
     @Override
