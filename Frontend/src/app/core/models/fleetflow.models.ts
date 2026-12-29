@@ -305,3 +305,133 @@ export interface DriverDeliveryDashboardDTO {
   routes: RouteDTO[];
   statistics: DeliveryStatisticsDTO;
 }
+
+export type ReturnStatus =
+  | 'REQUESTED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'PICKUP_SCHEDULED'
+  | 'IN_TRANSIT_BACK'
+  | 'RECEIVED_AT_WAREHOUSE'
+  | 'INSPECTED'
+  | 'RESTOCKED'
+  | 'REFUNDED'
+  | 'CLOSED'
+  | 'CANCELLED';
+
+export type ReturnType = 'CLIENT_RETURN' | 'UNSOLD_RETURN' | 'FAILED_DELIVERY_RETURN';
+
+export type ReturnReason =
+  | 'DEFECTIVE'
+  | 'DAMAGED_IN_TRANSIT'
+  | 'WRONG_ITEM'
+  | 'UNSOLD'
+  | 'CUSTOMER_ABSENT_OR_REFUSED'
+  | 'EXPIRED'
+  | 'OTHER';
+
+export type ItemCondition = 'INTACT' | 'OPENED' | 'DAMAGED' | 'DEFECTIVE' | 'UNSELLABLE';
+
+export type ReturnDisposition = 'PENDING' | 'RESTOCK' | 'REPAIR' | 'QUARANTINE' | 'DISPOSE' | 'SUPPLIER_RETURN';
+
+export type RefundStatus = 'NOT_APPLICABLE' | 'PENDING' | 'APPROVED' | 'REFUNDED' | 'REJECTED';
+
+export interface ReturnItemDTO {
+  id: number;
+  productSku: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number | null;
+  occupiedVolume: number | null;
+  itemCondition: ItemCondition;
+  problemDetails: string | null;
+}
+
+export interface ReturnRequestDTO {
+  id: string;
+  rmaNumber: string;
+  orderId: number | null;
+  packageId: number | null;
+  packageBarcode: string | null;
+  customerId: string | null;
+  deliveryId: string | null;
+  assignedDriverId: string | null;
+  targetWarehouseId: number | null;
+  targetStorageBayId: number | null;
+  returnType: ReturnType;
+  reason: ReturnReason;
+  description: string | null;
+  status: ReturnStatus;
+  disposition: ReturnDisposition;
+  refundStatus: RefundStatus;
+  refundAmount: number | null;
+  inspectionNotes: string | null;
+  inspectedBy: string | null;
+  inspectedAt: string | null;
+  requestedAt: string;
+  receivedAt: string | null;
+  updatedAt: string | null;
+  items: ReturnItemDTO[];
+}
+
+export interface ReturnItemRequest {
+  productSku: string;
+  productName: string;
+  quantity: number;
+  unitPrice?: number;
+  occupiedVolume?: number;
+  itemCondition?: ItemCondition;
+  problemDetails?: string;
+}
+
+export interface CreateReturnRequest {
+  orderId?: number;
+  packageId?: number;
+  packageBarcode?: string;
+  customerId?: string;
+  deliveryId?: string;
+  targetWarehouseId?: number;
+  targetStorageBayId?: number;
+  returnType: ReturnType;
+  reason: ReturnReason;
+  description?: string;
+  items: ReturnItemRequest[];
+}
+
+export interface SchedulePickupRequest {
+  driverId: string;
+  targetWarehouseId?: number;
+  targetStorageBayId?: number;
+}
+
+export interface InspectReturnRequest {
+  inspectedBy: string;
+  disposition: ReturnDisposition;
+  refundStatus?: RefundStatus;
+  refundAmount?: number;
+  targetStorageBayId?: number;
+  inspectionNotes?: string;
+}
+
+export interface StatusUpdateRequest {
+  status: ReturnStatus;
+}
+
+export interface ReturnStatisticsDTO {
+  totalReturns: number;
+  byStatus: Record<string, number>;
+  byType: Record<string, number>;
+  byReason: Record<string, number>;
+}
+
+export interface ReturnEventLog {
+  id: string;
+  returnId: string;
+  rmaNumber: string;
+  eventType: string;
+  transport: string;
+  payload: string | null;
+  processingStatus: string;
+  createdAt: string;
+  processedAt: string | null;
+}

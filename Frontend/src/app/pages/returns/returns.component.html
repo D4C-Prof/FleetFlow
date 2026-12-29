@@ -1,0 +1,688 @@
+<div class="page-header">
+  <div>
+    <h1>Returns &amp; Reverse Logistics</h1>
+    <p class="page-subtitle">
+      Manage client returns, unsold stock returns, reverse pickups, warehouse inspections, restocking and refunds via
+      <span class="mono">/api/returns</span>
+    </p>
+  </div>
+  <div class="header-actions">
+    <button class="btn" (click)="loadAll()" [disabled]="loading()">
+      <ff-icon name="refresh" [size]="15" />
+      {{ loading() ? 'Loading...' : 'Refresh' }}
+    </button>
+    @if (tab() === 'returns') {
+      <button class="btn btn-primary" (click)="openNewReturn()">
+        <ff-icon name="plus" [size]="15" />
+        New Return
+      </button>
+    }
+  </div>
+</div>
+
+<div class="kpi-strip">
+  <div class="kpi-cell">
+    <div class="kpi-label">Total Returns</div>
+    <div class="kpi-value">{{ stats()?.totalReturns ?? returns().length }}</div>
+    <div class="kpi-meta">{{ returns().length }} loaded in list</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Awaiting Approval</div>
+    <div class="kpi-value">{{ statusCount('REQUESTED') }}</div>
+    <div class="kpi-meta">{{ statusCount('REJECTED') }} rejected</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Reverse Pickups</div>
+    <div class="kpi-value">{{ statusCount('PICKUP_SCHEDULED') + statusCount('IN_TRANSIT_BACK') }}</div>
+    <div class="kpi-meta">{{ statusCount('RECEIVED_AT_WAREHOUSE') }} at warehouse</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Restocked / Refunded</div>
+    <div class="kpi-value">{{ statusCount('RESTOCKED') + statusCount('REFUNDED') + statusCount('CLOSED') }}</div>
+    <div class="kpi-meta">{{ statusCount('INSPECTED') }} inspected pending settlement</div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <button class="btn btn-sm" [class.btn-primary]="tab() === 'returns'" (click)="selectTab('returns')">
+    Return Requests ({{ returns().length }})
+  </button>
+  <button class="btn btn-sm" [class.btn-primary]="tab() === 'statistics'" (click)="selectTab('statistics')">Statistics</button>
+  <button class="btn btn-sm" [class.btn-primary]="tab() === 'events'" (click)="selectTab('events')">
+    Event Logs ({{ events().length }})
+  </button>
+</div>
+
+@if (tab() === 'returns') {
+  <section class="card mb-1">
+    <div class="toolbar" style="margin-bottom:0.65rem;">
+      <select [(ngModel)]="statusFilter" style="width:195px;">
+        <option value="">All Statuses</option>
+        @for (s of returnStatuses; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+      <select [(ngModel)]="returnTypeFilter" style="width:210px;">
+        <option value="">All Return Types</option>
+        @for (t of returnTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+      <input [(ngModel)]="customerIdFilter" placeholder="Customer ID" style="width:140px;" />
+      <input [(ngModel)]="orderIdFilter" type="number" placeholder="Order ID" style="width:120px;" />
+      <button class="btn btn-sm btn-primary" (click)="loadReturns()">Apply Filters</button>
+      <button class="btn btn-sm" (click)="clearFilters()">Clear</button>
+    </div>
+    <div class="toolbar" style="margin-bottom:0;">
+      <input
+        [ngModel]="searchText()"
+        (ngModelChange)="searchText.set($event)"
+        placeholder="Search RMA, customer, barcode, SKU or product..."
+        style="flex:1; min-width:220px;"
+      />
+      <input
+        [(ngModel)]="rmaLookup"
+        placeholder="Find by RMA e.g. RET-A1B2C3D4"
+        style="width:235px;"
+        (keyup.enter)="lookupRma()"
+      />
+      <button class="btn btn-sm" (click)="lookupRma()">Lookup RMA</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <span>Return Requests ({{ filteredReturns().length }})</span>
+      @if (loading()) {
+        <span class="badge">Loading...</span>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="skeleton-line mb-1"></div>
+      <div class="skeleton-line mb-1"></div>
+      <div class="skeleton-line"></div>
+    } @else if (filteredReturns().length === 0) {
+      <div class="empty-state">
+        <strong>No return requests found</strong>
+        Click New Return to register a client return, unsold stock return, or failed delivery return.
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>RMA</th>
+              <th>Type &amp; Reason</th>
+              <th>Order / Package</th>
+              <th>Customer</th>
+              <th>Items</th>
+              <th>Status</th>
+              <th>Disposition / Refund</th>
+              <th>Requested</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of filteredReturns(); track r.id) {
+              <tr [class.row-selected]="detail()?.id === r.id">
+                <td>
+                  <strong class="mono">{{ r.rmaNumber }}</strong>
+                  <div style="font-size:0.77rem; color:var(--ff-text-muted);">{{ r.returnType }}</div>
+                </td>
+                <td>
+                  <div>{{ r.reason }}</div>
+                  <div style="font-size:0.77rem; color:var(--ff-text-muted);">{{ r.description || 'No description' }}</div>
+                </td>
+                <td>
+                  @if (r.orderId !== null) {
+                    <div>Order #{{ r.orderId }}</div>
+                  }
+                  @if (r.packageBarcode) {
+                    <div class="mono">{{ r.packageBarcode }}</div>
+                  } @else if (r.packageId !== null) {
+                    <div>Package #{{ r.packageId }}</div>
+                  }
+                  @if (r.orderId === null && r.packageId === null && !r.packageBarcode) {
+                    <span style="color:var(--ff-text-muted);">—</span>
+                  }
+                </td>
+                <td>{{ r.customerId || '—' }}</td>
+                <td class="num">
+                  {{ itemCount(r) }}
+                  <span style="color:var(--ff-text-muted);"> · {{ totalValue(r) | number:'1.2-2' }}</span>
+                </td>
+                <td>
+                  <span class="badge" [class]="statusBadge(r.status)">{{ r.status }}</span>
+                </td>
+                <td>
+                  <span class="badge" [class]="dispositionBadge(r.disposition)">{{ r.disposition }}</span>
+                  <div style="margin-top:0.2rem;">
+                    <span class="badge" [class]="refundBadge(r.refundStatus)">{{ r.refundStatus }}</span>
+                    @if (r.refundAmount !== null) {
+                      <span class="num" style="font-size:0.78rem; margin-left:0.25rem;">{{ r.refundAmount | number:'1.2-2' }}</span>
+                    }
+                  </div>
+                </td>
+                <td>{{ r.requestedAt | date:'short' }}</td>
+                <td class="actions-cell">
+                  <button class="btn btn-sm btn-primary" (click)="openDetails(r)">Manage</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+@if (tab() === 'statistics') {
+  @if (stats(); as s) {
+    <div class="split-2">
+      <section class="card">
+        <div class="card-title">
+          <span>By Status</span>
+          <span class="badge badge-teal">{{ s.totalReturns }} total</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Status</th><th>Count</th></tr>
+            </thead>
+            <tbody>
+              @for (row of statEntries(s.byStatus); track row.key) {
+                <tr>
+                  <td><span class="badge" [class]="statusBadge(row.key)">{{ row.key }}</span></td>
+                  <td class="num">{{ row.count }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>By Type &amp; Reason</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Return Type</th><th>Count</th></tr>
+            </thead>
+            <tbody>
+              @for (row of statEntries(s.byType); track row.key) {
+                <tr>
+                  <td><span class="badge badge-info">{{ row.key }}</span></td>
+                  <td class="num">{{ row.count }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap mt-1">
+          <table>
+            <thead>
+              <tr><th>Return Reason</th><th>Count</th></tr>
+            </thead>
+            <tbody>
+              @for (row of statEntries(s.byReason); track row.key) {
+                <tr>
+                  <td>{{ row.key }}</td>
+                  <td class="num">{{ row.count }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="empty-state">
+      <strong>No statistics available</strong>
+      Refresh to query the Returns statistics endpoint.
+    </div>
+  }
+}
+
+@if (tab() === 'events') {
+  <section class="card">
+    <div class="card-title">
+      <span>Asynchronous Return Events ({{ events().length }})</span>
+      <button class="btn btn-sm" (click)="loadEvents()">Reload</button>
+    </div>
+    @if (events().length === 0) {
+      <div class="empty-state">
+        <strong>No return events yet</strong>
+        Events are recorded whenever a return is created, approved, inspected, restocked or refunded.
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>RMA</th><th>Event</th><th>Transport</th><th>Processing</th><th>Payload</th></tr>
+          </thead>
+          <tbody>
+            @for (ev of events(); track ev.id) {
+              <tr>
+                <td>{{ ev.createdAt | date:'short' }}</td>
+                <td class="mono">{{ ev.rmaNumber }}</td>
+                <td><span class="badge badge-teal">{{ ev.eventType }}</span></td>
+                <td>{{ ev.transport }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-success]="ev.processingStatus === 'PROCESSED'"
+                    [class.badge-warning]="ev.processingStatus === 'QUEUED'"
+                    [class.badge-danger]="ev.processingStatus === 'FAILED'"
+                  >{{ ev.processingStatus }}</span>
+                </td>
+                <td style="max-width:360px; word-break:break-word;">{{ ev.payload || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<ff-drawer
+  [open]="newReturnOpen()"
+  title="New Return Request"
+  subtitle="Creates an RMA number and records the initial return event"
+  [width]="660"
+  (close)="newReturnOpen.set(false)"
+>
+  <form (ngSubmit)="submitReturn()">
+    @if (formError()) {
+      <div class="notice-box notice-box-warn mb-1">{{ formError() }}</div>
+    }
+
+    <div class="form-grid mb-1">
+      <div class="form-field">
+        <label>Return Type *</label>
+        <select name="rType" [(ngModel)]="returnForm.returnType" required>
+          @for (t of returnTypes; track t) {
+            <option [value]="t">{{ t }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Reason *</label>
+        <select name="rReason" [(ngModel)]="returnForm.reason" required>
+          @for (reason of returnReasons; track reason) {
+            <option [value]="reason">{{ reason }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Order ID{{ returnForm.returnType === 'CLIENT_RETURN' ? ' *' : '' }}</label>
+        <input name="rOrder" type="number" min="1" [(ngModel)]="returnForm.orderId" placeholder="Required for client return" />
+      </div>
+      <div class="form-field">
+        <label>Package ID</label>
+        <input name="rPkgId" type="number" min="1" [(ngModel)]="returnForm.packageId" />
+      </div>
+      <div class="form-field">
+        <label>Package Barcode</label>
+        <input name="rBarcode" [(ngModel)]="returnForm.packageBarcode" placeholder="PKG-..." />
+      </div>
+      <div class="form-field">
+        <label>Customer ID</label>
+        <input name="rCustomer" [(ngModel)]="returnForm.customerId" placeholder="Customer or user ID" />
+      </div>
+      <div class="form-field">
+        <label>Delivery ID (UUID)</label>
+        <input name="rDelivery" [(ngModel)]="returnForm.deliveryId" />
+      </div>
+      <div class="form-field">
+        <label>Target Warehouse ID</label>
+        <input name="rWh" type="number" min="1" [(ngModel)]="returnForm.targetWarehouseId" />
+      </div>
+      <div class="form-field">
+        <label>Target Storage Bay ID</label>
+        <input name="rBay" type="number" min="1" [(ngModel)]="returnForm.targetStorageBayId" />
+      </div>
+    </div>
+
+    <div class="form-field mb-1">
+      <label>Description</label>
+      <textarea
+        name="rDesc"
+        rows="3"
+        maxlength="1000"
+        [(ngModel)]="returnForm.description"
+        placeholder="Context for the return request"
+      ></textarea>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin:0.75rem 0 0.5rem;">
+      <strong style="font-size:0.85rem;">Returned Items ({{ returnForm.items.length }})</strong>
+      <button type="button" class="btn btn-sm" (click)="addReturnItem()">+ Add Item</button>
+    </div>
+
+    @for (item of returnForm.items; track $index) {
+      <div class="form-grid mb-1" style="padding:0.65rem; background:var(--ff-surface-muted); border-radius:6px;">
+        <div class="form-field">
+          <label>SKU *</label>
+          <input [name]="'sku' + $index" [(ngModel)]="item.productSku" required />
+        </div>
+        <div class="form-field">
+          <label>Product Name *</label>
+          <input [name]="'name' + $index" [(ngModel)]="item.productName" required />
+        </div>
+        <div class="form-field">
+          <label>Quantity *</label>
+          <input [name]="'qty' + $index" type="number" min="1" [(ngModel)]="item.quantity" required />
+        </div>
+        <div class="form-field">
+          <label>Unit Price</label>
+          <input [name]="'price' + $index" type="number" step="0.01" min="0" [(ngModel)]="item.unitPrice" />
+        </div>
+        <div class="form-field">
+          <label>Occupied Volume</label>
+          <input [name]="'vol' + $index" type="number" step="0.01" min="0" [(ngModel)]="item.occupiedVolume" />
+        </div>
+        <div class="form-field">
+          <label>Condition</label>
+          <select [name]="'cond' + $index" [(ngModel)]="item.itemCondition">
+            @for (c of itemConditions; track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-field" style="grid-column:1 / -1;">
+          <label>Problem Details</label>
+          <input [name]="'prob' + $index" [(ngModel)]="item.problemDetails" />
+        </div>
+        @if (returnForm.items.length > 1) {
+          <div style="grid-column:1 / -1;">
+            <button type="button" class="btn btn-sm btn-danger" (click)="removeReturnItem($index)">Remove Item</button>
+          </div>
+        }
+      </div>
+    }
+
+    <div class="actions-cell mt-1">
+      <button type="submit" class="btn btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Creating...' : 'Create Return' }}
+      </button>
+      <button type="button" class="btn" (click)="newReturnOpen.set(false)">Cancel</button>
+    </div>
+  </form>
+</ff-drawer>
+
+<ff-drawer
+  [open]="detail() !== null"
+  [title]="detail() ? 'Return ' + detail()!.rmaNumber : 'Return Details'"
+  subtitle="Inspect return details, run status actions, and review the event trail"
+  [width]="680"
+  (close)="closeDetail()"
+>
+  @if (detail(); as r) {
+    <ff-manifest-chain class="mb-1" [stages]="returnChain(r)" />
+
+    @if (actionError()) {
+      <div class="notice-box notice-box-warn mb-1">{{ actionError() }}</div>
+    }
+
+    <div class="card mb-1" style="background:var(--ff-bg);">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:0.55rem 0.9rem; font-size:0.83rem;">
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Status</span>
+          <span class="badge" [class]="statusBadge(r.status)">{{ r.status }}</span>
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Return Type</span>
+          {{ r.returnType }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Reason</span>
+          {{ r.reason }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Disposition</span>
+          <span class="badge" [class]="dispositionBadge(r.disposition)">{{ r.disposition }}</span>
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Refund</span>
+          <span class="badge" [class]="refundBadge(r.refundStatus)">{{ r.refundStatus }}</span>
+          @if (r.refundAmount !== null) {
+            <span class="num" style="margin-left:0.25rem;">{{ r.refundAmount | number:'1.2-2' }}</span>
+          }
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Order / Package</span>
+          {{ r.orderId !== null ? 'Order #' + r.orderId : '—' }}
+          @if (r.packageId !== null) {
+            · Package #{{ r.packageId }}
+          }
+          @if (r.packageBarcode) {
+            · <span class="mono">{{ r.packageBarcode }}</span>
+          }
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Customer ID</span>
+          {{ r.customerId || '—' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Delivery ID</span>
+          <span class="mono">{{ r.deliveryId || '—' }}</span>
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Assigned Driver</span>
+          <span class="mono">{{ r.assignedDriverId || '—' }}</span>
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Target Warehouse / Bay</span>
+          {{ r.targetWarehouseId ?? '—' }} / {{ r.targetStorageBayId ?? '—' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Requested</span>
+          {{ r.requestedAt | date:'short' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Received</span>
+          {{ r.receivedAt ? (r.receivedAt | date:'short') : '—' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Inspected By</span>
+          {{ r.inspectedBy || '—' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Inspected At</span>
+          {{ r.inspectedAt ? (r.inspectedAt | date:'short') : '—' }}
+        </div>
+        <div>
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Updated</span>
+          {{ r.updatedAt ? (r.updatedAt | date:'short') : '—' }}
+        </div>
+      </div>
+      @if (r.description) {
+        <div style="margin-top:0.65rem; font-size:0.83rem;">
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Description</span>
+          {{ r.description }}
+        </div>
+      }
+      @if (r.inspectionNotes) {
+        <div style="margin-top:0.65rem; font-size:0.83rem;">
+          <span style="display:block; color:var(--ff-text-muted); font-size:0.74rem; font-weight:600;">Inspection Notes</span>
+          {{ r.inspectionNotes }}
+        </div>
+      }
+    </div>
+
+    <h4 style="font-size:0.85rem; margin:0.75rem 0 0.5rem;">
+      Items ({{ r.items.length }}) · Value {{ totalValue(r) | number:'1.2-2' }} · Volume {{ totalVolume(r) | number:'1.2-2' }}
+    </h4>
+    @if (r.items.length === 0) {
+      <div class="empty-state">No items recorded on this return.</div>
+    } @else {
+      @for (item of r.items; track item.id) {
+        <div style="padding:0.5rem 0; border-top:1px solid var(--ff-border);">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+            <strong>{{ item.productName }}</strong>
+            <span class="mono">{{ item.productSku }}</span>
+          </div>
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; font-size:0.8rem; color:var(--ff-text-muted); margin-top:0.2rem;">
+            <span>Qty {{ item.quantity }}</span>
+            <span>Unit {{ item.unitPrice !== null ? (item.unitPrice | number:'1.2-2') : '—' }}</span>
+            <span>Volume {{ item.occupiedVolume !== null ? item.occupiedVolume : '—' }}</span>
+            <span class="badge" [class]="conditionBadge(item.itemCondition)">{{ item.itemCondition }}</span>
+          </div>
+          @if (item.problemDetails) {
+            <div style="font-size:0.8rem; margin-top:0.2rem;">{{ item.problemDetails }}</div>
+          }
+        </div>
+      }
+    }
+
+    <div class="toolbar mt-1">
+      @if (r.status === 'REQUESTED') {
+        <button class="btn btn-sm btn-success" [disabled]="acting()" (click)="approveSelected(r)">Approve</button>
+      }
+      @if (r.status === 'APPROVED' || r.status === 'PICKUP_SCHEDULED' || r.status === 'IN_TRANSIT_BACK') {
+        <button class="btn btn-sm btn-success" [disabled]="acting()" (click)="receiveSelected(r)">
+          Mark Received at Warehouse
+        </button>
+      }
+      @if (r.status === 'PICKUP_SCHEDULED') {
+        <button class="btn btn-sm btn-primary" [disabled]="acting()" (click)="markInTransit(r)">Mark In Transit Back</button>
+      }
+      @if (canRefund(r)) {
+        <button class="btn btn-sm btn-success" [disabled]="acting()" (click)="refundSelected(r)">Mark Refunded</button>
+      }
+      @if (canCancel(r.status)) {
+        <button class="btn btn-sm btn-danger" [disabled]="acting()" (click)="cancelSelected(r)">Cancel Return</button>
+      }
+    </div>
+
+    @if (r.status === 'REQUESTED') {
+      <div class="card mb-1 mt-1" style="background:var(--ff-bg);">
+        <strong style="font-size:0.85rem;">Reject Return</strong>
+        <div class="form-field mt-1">
+          <label>Rejection Notes (optional)</label>
+          <input [(ngModel)]="rejectNotes" placeholder="Reason for rejection" />
+        </div>
+        <button class="btn btn-sm btn-danger mt-1" [disabled]="acting()" (click)="rejectSelected(r)">Reject Return</button>
+      </div>
+    }
+
+    @if (r.status === 'APPROVED') {
+      <div class="card mb-1 mt-1" style="background:var(--ff-bg);">
+        <strong style="font-size:0.85rem;">Schedule Reverse Pickup</strong>
+        <div class="form-grid mt-1">
+          <div class="form-field">
+            <label>Driver *</label>
+            <input list="returns-driver-list" [(ngModel)]="pickupForm.driverId" placeholder="Driver UUID" />
+            <datalist id="returns-driver-list">
+              @for (d of drivers(); track d.id) {
+                <option [value]="d.id">{{ d.firstName }} {{ d.lastName }}</option>
+              }
+            </datalist>
+          </div>
+          <div class="form-field">
+            <label>Target Warehouse ID</label>
+            <input type="number" min="1" [(ngModel)]="pickupForm.targetWarehouseId" />
+          </div>
+          <div class="form-field">
+            <label>Target Storage Bay ID</label>
+            <input type="number" min="1" [(ngModel)]="pickupForm.targetStorageBayId" />
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary mt-1" [disabled]="acting()" (click)="schedulePickupSelected(r)">
+          Schedule Pickup
+        </button>
+      </div>
+    }
+
+    @if (r.status === 'RECEIVED_AT_WAREHOUSE') {
+      <div class="card mb-1 mt-1" style="background:var(--ff-bg);">
+        <strong style="font-size:0.85rem;">Warehouse Inspection</strong>
+        <div class="form-grid mt-1">
+          <div class="form-field">
+            <label>Inspected By *</label>
+            <input [(ngModel)]="inspectionForm.inspectedBy" placeholder="Inspector name or ID" />
+          </div>
+          <div class="form-field">
+            <label>Disposition *</label>
+            <select [(ngModel)]="inspectionForm.disposition">
+              @for (d of dispositions; track d) {
+                <option [value]="d">{{ d }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Refund Status</label>
+            <select [(ngModel)]="inspectionForm.refundStatus">
+              @for (rs of refundStatuses; track rs) {
+                <option [value]="rs">{{ rs }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Refund Amount</label>
+            <input type="number" step="0.01" min="0" [(ngModel)]="inspectionForm.refundAmount" />
+          </div>
+          <div class="form-field">
+            <label>Target Storage Bay ID</label>
+            <input type="number" min="1" [(ngModel)]="inspectionForm.targetStorageBayId" />
+          </div>
+          <div class="form-field" style="grid-column:1 / -1;">
+            <label>Inspection Notes</label>
+            <textarea rows="2" maxlength="1000" [(ngModel)]="inspectionForm.inspectionNotes"></textarea>
+          </div>
+        </div>
+        @if (inspectionForm.disposition === 'RESTOCK') {
+          <div class="notice-box notice-box-info mt-1">
+            Disposition RESTOCK immediately moves this return to RESTOCKED and restocks the package in the target storage bay.
+          </div>
+        }
+        <button class="btn btn-sm btn-primary mt-1" [disabled]="acting()" (click)="inspectSelected(r)">
+          Submit Inspection
+        </button>
+      </div>
+    }
+
+    @if (nextStatuses(r.status).length) {
+      <div class="toolbar mt-1">
+        <span style="font-size:0.82rem; font-weight:600; color:var(--ff-text-muted);">Status Transition</span>
+        <select [(ngModel)]="manualNextStatus" style="width:220px;">
+          <option value="">Select next status</option>
+          @for (s of nextStatuses(r.status); track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+        <button class="btn btn-sm" [disabled]="acting()" (click)="applyManualStatus(r)">Apply Status</button>
+      </div>
+    }
+
+    <h4 style="font-size:0.85rem; margin:1rem 0 0.5rem;">Event Trail ({{ detailEvents().length }})</h4>
+    @if (detailEvents().length === 0) {
+      <div class="empty-state">No events recorded for this return yet.</div>
+    } @else {
+      @for (ev of detailEvents(); track ev.id) {
+        <div style="display:flex; justify-content:space-between; gap:0.5rem; padding:0.45rem 0; border-top:1px solid var(--ff-border);">
+          <div>
+            <span class="badge badge-teal">{{ ev.eventType }}</span>
+            <span style="font-size:0.78rem; color:var(--ff-text-muted); margin-left:0.35rem;">{{ ev.transport }}</span>
+            @if (ev.payload) {
+              <div style="font-size:0.76rem; color:var(--ff-text-muted); margin-top:0.2rem; word-break:break-word;">
+                {{ ev.payload }}
+              </div>
+            }
+          </div>
+          <div style="text-align:right; white-space:nowrap;">
+            <div style="font-size:0.78rem;">{{ ev.createdAt | date:'short' }}</div>
+            <span
+              class="badge"
+              [class.badge-success]="ev.processingStatus === 'PROCESSED'"
+              [class.badge-warning]="ev.processingStatus === 'QUEUED'"
+              [class.badge-danger]="ev.processingStatus === 'FAILED'"
+            >{{ ev.processingStatus }}</span>
+          </div>
+        </div>
+      }
+    }
+  }
+</ff-drawer>
