@@ -1,0 +1,22 @@
+{
+  "name": "fleetflow-notifications-service",
+  "version": "1.0.0",
+  "description": "Express.js Notifications microservice for FleetFlow with RabbitMQ event consumption, SSE real-time push, and Eureka registration.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.5",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "eureka-js-client": "^4.5.0",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+

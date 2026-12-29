@@ -7,10 +7,11 @@ import { Role } from './core/models/fleetflow.models';
 import { ToastService } from './core/services/toast.service';
 import { ROLE_WORKSPACES, WorkspaceService } from './core/services/workspace.service';
 import { IconComponent } from './shared/components/icon.component';
+import { NotificationCenterComponent } from './shared/components/notification-center.component';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, FormsModule, RouterOutlet, IconComponent],
+  imports: [CommonModule, FormsModule, RouterOutlet, IconComponent, NotificationCenterComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })

@@ -22,6 +22,10 @@ export class ToastService {
     this.show('success', text);
   }
 
+  info(text: string): void {
+    this.show('info', text);
+  }
+
   error(err: unknown, fallback = 'Operation failed'): void {
     this.show('error', this.extractError(err, fallback));
   }

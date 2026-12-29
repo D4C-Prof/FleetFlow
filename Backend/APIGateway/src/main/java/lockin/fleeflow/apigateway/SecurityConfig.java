@@ -23,7 +23,9 @@ public class SecurityConfig {
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchange -> exchange
+                        .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers("/eureka/**").permitAll()
+                        .pathMatchers("/api/notifications/**").permitAll()
                         // Lecture : user ou admin
                         .pathMatchers(HttpMethod.GET, "/**").hasAnyRole("user", "admin")
                         // Ajout, modification, suppression : admin seulement
