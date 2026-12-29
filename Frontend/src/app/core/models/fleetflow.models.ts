@@ -305,3 +305,34 @@ export interface DriverDeliveryDashboardDTO {
   routes: RouteDTO[];
   statistics: DeliveryStatisticsDTO;
 }
+
+export type NotificationSeverity = 'INFO' | 'SUCCESS' | 'WARNING' | 'CRITICAL';
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  severity: NotificationSeverity;
+  type: string;
+  sourceService: string;
+  eventType: string | null;
+  recipientRoles: string[];
+  recipientId: string | null;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface NotificationListResponse {
+  total: number;
+  unreadCount: number;
+  items: NotificationItem[];
+}
+
+export interface NotificationPreferences {
+  emailEnabled: boolean;
+  inAppEnabled: boolean;
+  mutedSeverities: string[];
+  mutedServices: string[];
+}

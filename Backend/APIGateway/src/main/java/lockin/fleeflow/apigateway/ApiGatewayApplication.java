@@ -33,6 +33,7 @@ public class ApiGatewayApplication {
                 .route("storage", r -> r.path("/api/warehouses/**", "/api/bays/**", "/api/allocations/**", "/api/audit-logs/**").uri("lb://Storage"))
                 .route("deliveries-routes", r -> r.path("/api/routes/**").uri("lb://Deliveries"))
                 .route("deliveries", r -> r.path("/api/deliveries/**").uri("lb://Deliveries"))
+                .route("notifications", r -> r.path("/api/notifications/**").uri("lb://Notifications"))
                 // Aggregated OpenAPI docs for Swagger UI
                 .route("users-openapi", r -> r.path("/v3/api-docs/users")
                         .filters(f -> f.setPath("/api/v3/api-docs"))

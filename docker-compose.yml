@@ -1,4 +1,50 @@
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: fleetflow-mysql
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: fleetflow-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-0000}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    container_name: fleetflow-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   rabbitmq:
     image: rabbitmq:4-management
     container_name: fleetflow-rabbitmq
@@ -11,7 +57,245 @@ services:
       RABBITMQ_DEFAULT_PASS: fleetflow_dev_password
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    container_name: fleetflow-keycloak
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    restart: unless-stopped
+
+  eureka:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-eureka:latest
+    build: ./Backend/Eureka
+    container_name: fleetflow-eureka
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  configserver:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-configserver:latest
+    build: ./Backend/ConfigServer
+    container_name: fleetflow-configserver
+    ports:
+      - "8888:8888"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: configserver
+    depends_on:
+      eureka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8888/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  users:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-users:latest
+    build: ./Backend/Users
+    container_name: fleetflow-users
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-0000}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: users
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  orders:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-orders:latest
+    build: ./Backend/orders-packages-service
+    container_name: fleetflow-orders
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-0000}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_URL: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: orders
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  storage:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-storage:latest
+    build: ./Backend/Storage
+    container_name: fleetflow-storage
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/Storage?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  vehicles:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-vehicles:latest
+    build: ./Backend/Vehicles
+    container_name: fleetflow-vehicles
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_MONGODB_URI: mongodb://mongodb:27017/vehicles_maintenance
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: vehicles
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  drivers:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-drivers:latest
+    build: ./Backend/Drivers
+    container_name: fleetflow-drivers
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/Drivers?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: drivers
+    depends_on:
+      mysql:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  deliveries:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-deliveries:latest
+    build: ./Backend/Deliveries
+    container_name: fleetflow-deliveries
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/Deliveries?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ""
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: deliveries
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  notifications:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-notifications:latest
+    build: ./Backend/Notifications
+    container_name: fleetflow-notifications
+    ports:
+      - "8088:8088"
+    environment:
+      PORT: 8088
+      HOST: 0.0.0.0
+      RABBITMQ_URL: amqp://fleetflow:fleetflow_dev_password@rabbitmq:5672
+      EUREKA_HOST: eureka
+      EUREKA_PORT: 8761
+      EUREKA_IP: notifications
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  apigateway:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-apigateway:latest
+    build: ./Backend/APIGateway
+    container_name: fleetflow-apigateway
+    ports:
+      - "9000:9000"
+    environment:
+      SPRING_CONFIG_IMPORT: optional:configserver:http://configserver:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      EUREKA_INSTANCE_HOSTNAME: apigateway
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/fleetflow
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/fleetflow/protocol/openid-connect/certs
+    depends_on:
+      eureka:
+        condition: service_healthy
+      configserver:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    image: ${DOCKERHUB_USER:-fleetflow}/fleetflow-frontend:latest
+    build: ./Frontend
+    container_name: fleetflow-frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - apigateway
     restart: unless-stopped
 
 volumes:
+  mysql_data:
+  postgres_data:
+  mongo_data:
   rabbitmq_data:
+  keycloak_data:

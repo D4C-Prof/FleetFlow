@@ -19,7 +19,9 @@ export type IconName =
   | 'check'
   | 'refresh'
   | 'plus'
-  | 'close';
+  | 'close'
+  | 'bell'
+  | 'trash';
 
 export interface NavItem {
   id: string;
