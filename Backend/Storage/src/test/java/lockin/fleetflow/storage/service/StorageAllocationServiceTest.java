@@ -10,7 +10,6 @@ import lockin.fleetflow.storage.dto.IMapper;
 import lockin.fleetflow.storage.dto.PackageResponse;
 import lockin.fleetflow.storage.dto.StorageAllocationDTO;
 import lockin.fleetflow.storage.exception.BusinessRuleException;
-import lockin.fleetflow.storage.exception.ResourceNotFoundException;
 import lockin.fleetflow.storage.messaging.PackageAllocatedEvent;
 import lockin.fleetflow.storage.repository.IStorageAllocationRepository;
 import lockin.fleetflow.storage.repository.IStorageBayRepository;
@@ -154,7 +153,8 @@ class StorageAllocationServiceTest {
         when(packageClient.getByBarcode("FAKE-999"))
                 .thenThrow(new FeignException.NotFound("Not found", feignRequest, null, Map.of()));
 
-        assertThrows(ResourceNotFoundException.class, () -> service.allocatePackage(req));
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> service.allocatePackage(req));
+        assertTrue(ex.getMessage().contains("Invalid package barcode 'FAKE-999'"));
         verify(bayRepo, never()).findById(any());
         verify(allocationRepo, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());

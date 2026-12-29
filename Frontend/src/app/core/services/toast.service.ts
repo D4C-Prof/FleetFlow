@@ -40,6 +40,7 @@ export class ToastService {
       if (typeof body === 'string' && body.trim()) return body;
       if (body && typeof body === 'object') {
         if (typeof body.message === 'string' && body.message) return body.message;
+        if (typeof body.detail === 'string' && body.detail) return body.detail;
         if (typeof body.error === 'string' && body.error) return `${body.error} (${err.status})`;
         if (Array.isArray(body.errors) && body.errors.length) return body.errors.join(', ');
       }

@@ -112,11 +112,13 @@ public class StorageAllocationServiceImpl implements IStorageAllocationService {
         try {
             PackageResponse pkg = packageClient.getByBarcode(barcode);
             if (pkg == null) {
-                throw new ResourceNotFoundException("Package not found in Orders for barcode: " + barcode);
+                throw new BusinessRuleException(
+                        "Invalid package barcode '" + barcode + "': package does not exist in Orders");
             }
             return pkg;
         } catch (FeignException.NotFound ex) {
-            throw new ResourceNotFoundException("Package not found in Orders for barcode: " + barcode);
+            throw new BusinessRuleException(
+                    "Invalid package barcode '" + barcode + "': package does not exist in Orders");
         } catch (FeignException ex) {
             throw new BusinessRuleException(
                     "Unable to verify package barcode '" + barcode + "' with orders-packages-service");
