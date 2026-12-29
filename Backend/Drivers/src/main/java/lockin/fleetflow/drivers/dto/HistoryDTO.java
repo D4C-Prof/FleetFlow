@@ -1,5 +1,6 @@
 package lockin.fleetflow.drivers.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import lockin.fleetflow.drivers.domain.AssignmentStatus;
 import lombok.AllArgsConstructor;
@@ -25,5 +26,6 @@ public class HistoryDTO
     @NotNull(message = "Please mention Actor")
     private Long changedBy;
     private String reason;
+    @JsonIgnoreProperties("assHis")
     private AssignmentDTO assignment;
 }

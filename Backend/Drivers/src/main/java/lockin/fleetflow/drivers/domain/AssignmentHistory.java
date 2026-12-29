@@ -1,6 +1,7 @@
 package lockin.fleetflow.drivers.domain;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -29,6 +30,7 @@ public class AssignmentHistory {
     @Column(nullable = true, length = 511)
     private String reason;
     @NonNull
+    @JsonIgnore
     @ManyToOne(optional = false)
     private DriverAssignment assignment;
 }
