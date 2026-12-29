@@ -13,8 +13,8 @@
         <button
           type="button"
           class="nav-item"
-          [class.active]="ws.activeSection() === item.id"
-          (click)="ws.setSection(item.id)"
+          [class.active]="isNavActive(item)"
+          (click)="onNavClick(item)"
         >
           <ff-icon [name]="item.icon" [size]="17" />
           <span class="nav-meta">

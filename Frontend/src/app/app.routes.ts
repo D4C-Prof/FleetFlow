@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { ReturnsComponent } from './pages/returns/returns.component';
 import { AdminWorkspaceComponent } from './pages/workspaces/admin-workspace.component';
 import { CustomerWorkspaceComponent } from './pages/workspaces/customer-workspace.component';
 import { DriverWorkspaceComponent } from './pages/workspaces/driver-workspace.component';
@@ -14,6 +15,7 @@ export const routes: Routes = [
   { path: 'workspace/fleet', component: FleetWorkspaceComponent },
   { path: 'workspace/driver', component: DriverWorkspaceComponent },
   { path: 'workspace/customer', component: CustomerWorkspaceComponent },
+  { path: 'returns', component: ReturnsComponent },
   { path: 'dashboard', redirectTo: 'workspace/admin' },
   { path: 'users', redirectTo: 'workspace/admin' },
   { path: 'orders', redirectTo: 'workspace/logistics' },

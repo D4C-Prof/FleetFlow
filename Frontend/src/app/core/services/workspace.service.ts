@@ -25,6 +25,7 @@ export interface NavItem {
   label: string;
   icon: IconName;
   hint: string;
+  route?: string;
 }
 
 export interface RoleWorkspaceMeta {
@@ -47,7 +48,8 @@ export const ROLE_WORKSPACES: RoleWorkspaceMeta[] = [
       { id: 'overview', label: 'Platform Health', icon: 'overview', hint: 'All 6 microservices' },
       { id: 'users', label: 'Users & Roles', icon: 'users', hint: 'Accounts & access' },
       { id: 'audit', label: 'Storage Audits', icon: 'audit', hint: 'Warehouse logs' },
-      { id: 'histories', label: 'Assignment History', icon: 'drivers', hint: 'Driver status trail' }
+      { id: 'histories', label: 'Assignment History', icon: 'drivers', hint: 'Driver status trail' },
+      { id: 'returns', label: 'Returns', icon: 'box', hint: 'RMA, inspect & refund', route: '/returns' }
     ]
   },
   {
@@ -59,7 +61,8 @@ export const ROLE_WORKSPACES: RoleWorkspaceMeta[] = [
     navItems: [
       { id: 'overview', label: 'Dispatch Overview', icon: 'overview', hint: 'Orders & routes' },
       { id: 'orders', label: 'Orders & Packages', icon: 'orders', hint: 'Barcodes & tracking' },
-      { id: 'routes', label: 'Route Planner', icon: 'routes', hint: 'Stops, assign & start' }
+      { id: 'routes', label: 'Route Planner', icon: 'routes', hint: 'Stops, assign & start' },
+      { id: 'returns', label: 'Returns', icon: 'box', hint: 'Reverse logistics', route: '/returns' }
     ]
   },
   {
@@ -73,7 +76,8 @@ export const ROLE_WORKSPACES: RoleWorkspaceMeta[] = [
       { id: 'warehouses', label: 'Warehouses', icon: 'storage', hint: 'Facilities' },
       { id: 'bays', label: 'Storage Bays', icon: 'box', hint: 'Availability & status' },
       { id: 'allocations', label: 'Allocations', icon: 'check', hint: 'Allocate & release' },
-      { id: 'audit', label: 'Audit Logs', icon: 'audit', hint: 'Storage trail' }
+      { id: 'audit', label: 'Audit Logs', icon: 'audit', hint: 'Storage trail' },
+      { id: 'returns', label: 'Returns', icon: 'box', hint: 'Inspect & restock', route: '/returns' }
     ]
   },
   {
