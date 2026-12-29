@@ -27,7 +27,15 @@ Open http://localhost:8180 and create the administrator account.
    - Standard flow, Direct access grants, Service accounts roles: checked
    - Valid redirect URIs: `http://localhost:9000/*`
 3. Client `apiGateway` → **Roles**: create `admin` and `user`
-4. **Users**: create one user per role
+4. **Clients → Create client** (for the Angular frontend, no client secret in browser):
+   - Client ID: `fleetflow-frontend`
+   - Client authentication: **OFF** (public client)
+   - Standard flow: **ON** (Direct access grants: OFF)
+   - Valid redirect URIs: `http://localhost:4200/*`
+   - Valid post logout redirect URIs: `http://localhost:4200/*`
+   - Web origins: `http://localhost:4200`
+   - Under **Advanced**, set Proof Key for Code Exchange Code Challenge Method: `S256`
+5. **Users**: create one user per role
    - fill in email, first name and last name
    - **Credentials**: set a password with Temporary OFF
    - **Role mapping**: assign the role of the `apiGateway` client

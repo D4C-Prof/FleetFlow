@@ -31,8 +31,8 @@ export class OrdersComponent implements OnInit {
   barcodeSearch = '';
 
   editingOrderId = signal<number | null>(null);
-  orderForm: { customerId: number; origin: string; destination: string } = {
-    customerId: 1,
+  orderForm: { customerId: string; origin: string; destination: string } = {
+    customerId: '',
     origin: '',
     destination: ''
   };
@@ -47,7 +47,7 @@ export class OrdersComponent implements OnInit {
 
   loadAll(): void {
     this.loading.set(true);
-    const cid = this.customerIdFilter.trim() ? Number(this.customerIdFilter.trim()) : undefined;
+    const cid = this.customerIdFilter.trim() || undefined;
     this.ordersService.getAll(cid).subscribe({
       next: (list) => {
         this.orders.set(list);
@@ -77,7 +77,7 @@ export class OrdersComponent implements OnInit {
   submitOrder(): void {
     const id = this.editingOrderId();
     const payload: OrderRequest = {
-      customerId: Number(this.orderForm.customerId),
+      customerId: this.orderForm.customerId.trim(),
       origin: this.orderForm.origin.trim(),
       destination: this.orderForm.destination.trim(),
       packages: this.newPackages.map((p) => ({
@@ -101,7 +101,7 @@ export class OrdersComponent implements OnInit {
       this.ordersService.create(payload).subscribe({
         next: (created) => {
           this.toast.success(`Order #${created.id} created`);
-          this.orderForm = { customerId: 1, origin: '', destination: '' };
+          this.orderForm = { customerId: '', origin: '', destination: '' };
           this.newPackages = [{ weight: 2.5, length: 30, width: 20, height: 15 }];
           this.loadAll();
         },
@@ -121,7 +121,7 @@ export class OrdersComponent implements OnInit {
 
   cancelEdit(): void {
     this.editingOrderId.set(null);
-    this.orderForm = { customerId: 1, origin: '', destination: '' };
+    this.orderForm = { customerId: '', origin: '', destination: '' };
   }
 
   cancelOrder(order: ShipmentOrderDTO): void {

@@ -17,10 +17,10 @@ export class OrdersService {
   private readonly ordersBase = `${API_GATEWAY_URL}/api/orders`;
   private readonly packagesBase = `${API_GATEWAY_URL}/api/packages`;
 
-  getAll(customerId?: number): Observable<ShipmentOrderDTO[]> {
+  getAll(customerId?: string): Observable<ShipmentOrderDTO[]> {
     let params = new HttpParams();
-    if (customerId !== undefined && customerId !== null) {
-      params = params.set('customerId', String(customerId));
+    if (customerId !== undefined && customerId !== null && customerId.trim() !== '') {
+      params = params.set('customerId', customerId.trim());
     }
     return this.http.get<ShipmentOrderDTO[]>(this.ordersBase, { params });
   }

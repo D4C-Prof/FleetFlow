@@ -1,3 +1,45 @@
+@if (!auth.isAuthenticated()) {
+  <div class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">FF</div>
+        <div>
+          <h1>FleetFlow</h1>
+          <p>Sign in via Keycloak to access the API Gateway</p>
+        </div>
+      </div>
+
+      @if (auth.authError()) {
+        <div class="auth-error" role="alert">{{ auth.authError() }}</div>
+      }
+
+      <button type="button" class="btn btn-primary auth-submit" (click)="signIn()" [disabled]="auth.busy()">
+        {{ auth.busy() ? 'Redirecting to Keycloak...' : 'Sign in with Keycloak' }}
+      </button>
+
+      <div class="auth-meta mono">
+        <div>Realm: {{ keycloakConfig.url }}/realms/{{ keycloakConfig.realm }}</div>
+        <div>Client: {{ keycloakConfig.clientId }} (PKCE) · Gateway: {{ gatewayUrl }}</div>
+      </div>
+
+      <button type="button" class="auth-toggle" (click)="showTokenInput.set(!showTokenInput())">
+        {{ showTokenInput() ? 'Hide Bearer token input' : 'Or paste a Bearer token from Postman' }}
+      </button>
+
+      @if (showTokenInput()) {
+        <form class="auth-token-form" (ngSubmit)="applyManualToken()">
+          <textarea
+            name="manualToken"
+            rows="3"
+            [(ngModel)]="manualToken"
+            placeholder="Paste access_token JWT here..."
+          ></textarea>
+          <button type="submit" class="btn" [disabled]="!manualToken.trim()">Use Token</button>
+        </form>
+      }
+    </div>
+  </div>
+} @else {
 <div class="app-shell">
   <aside class="rail">
     <div class="brand">
@@ -26,6 +68,19 @@
     </nav>
 
     <div class="rail-footer">
+      <div class="auth-user-row">
+        <div class="auth-user-meta">
+          <div class="auth-user-name">{{ auth.displayName() }}</div>
+          <div class="auth-user-roles">
+            @if (auth.apiRoles().length) {
+              {{ auth.apiRoles().join(', ') }}
+            } @else {
+              no apiGateway role
+            }
+          </div>
+        </div>
+        <button type="button" class="signout-btn" (click)="signOut()">Sign out</button>
+      </div>
       <div class="gw-label">API Gateway</div>
       <div class="gw-url mono">{{ gatewayUrl }}</div>
     </div>
@@ -56,14 +111,26 @@
 
         @if (ws.activeRole() === 'CUSTOMER') {
           <label class="topbar-field">
-            <span>Customer ID</span>
-            <input
-              type="number"
-              min="1"
-              style="width:92px;"
-              [ngModel]="ws.customerId()"
-              (ngModelChange)="onCustomerChange($event)"
-            />
+            <span>Customer</span>
+            @if (ws.customerUsers().length) {
+              <select
+                [ngModel]="ws.customerId()"
+                (ngModelChange)="onCustomerChange($event)"
+              >
+                <option value="">Select customer...</option>
+                @for (c of ws.customerUsers(); track c.id) {
+                  <option [value]="c.id">{{ c.firstName }} {{ c.lastName }}</option>
+                }
+              </select>
+            } @else {
+              <input
+                type="text"
+                placeholder="Customer UUID"
+                style="width:210px;"
+                [ngModel]="ws.customerId()"
+                (ngModelChange)="onCustomerChange($event)"
+              />
+            }
           </label>
         }
 
@@ -88,6 +155,7 @@
     </main>
   </div>
 </div>
+}
 
 @if (toast.messages().length) {
   <div class="toast-stack" role="status" aria-live="polite">

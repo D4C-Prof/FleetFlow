@@ -34,7 +34,7 @@ export class ToastService {
     if (typeof err === 'string') return err;
     if (err instanceof HttpErrorResponse) {
       if (err.status === 0) {
-        return 'Cannot reach API Gateway (http://localhost:9000). Make sure Eureka, APIGateway, and the target service are running.';
+        return 'Cannot reach API Gateway (http://localhost:9000) or the request was blocked by CORS/auth. Check Eureka, APIGateway, target service, and Keycloak token.';
       }
       const body = err.error;
       if (typeof body === 'string' && body.trim()) return body;

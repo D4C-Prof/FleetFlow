@@ -116,7 +116,7 @@ import { ChainStage, ManifestChainComponent } from '../../shared/components/mani
       <section class="card mb-1">
         <div class="toolbar" style="justify-content:space-between; margin-bottom:0;">
           <div style="display:flex; gap:0.45rem; align-items:center;">
-            <input [(ngModel)]="customerIdFilter" type="number" placeholder="Filter Customer ID" style="width:180px;" />
+            <input [(ngModel)]="customerIdFilter" type="text" placeholder="Filter Customer UUID" style="width:210px;" />
             <button class="btn btn-sm" (click)="loadOrders()">Filter</button>
           </div>
           <div style="display:flex; gap:0.45rem; align-items:center;">
@@ -149,7 +149,7 @@ import { ChainStage, ManifestChainComponent } from '../../shared/components/mani
                 @for (o of orders(); track o.id) {
                   <tr>
                     <td class="mono">#{{ o.id }}</td>
-                    <td class="num">{{ o.customerId }}</td>
+                    <td class="mono" [title]="o.customerId">{{ o.customerId | slice:0:8 }}…</td>
                     <td>{{ o.origin }} → {{ o.destination }}</td>
                     <td class="num">{{ o.packages.length }}</td>
                     <td class="num">{{ o.totalWeight }} kg</td>
@@ -207,7 +207,19 @@ import { ChainStage, ManifestChainComponent } from '../../shared/components/mani
 
     <ff-drawer [open]="orderDrawerOpen()" [title]="editingOrderId() ? 'Edit Order #' + editingOrderId() : 'New Shipment Order'" (close)="orderDrawerOpen.set(false)">
       <form (ngSubmit)="submitOrder()" #oForm="ngForm">
-        <div class="form-field mb-1"><label>Customer ID *</label><input name="ocid" type="number" [(ngModel)]="orderForm.customerId" required /></div>
+        <div class="form-field mb-1">
+          <label>Customer *</label>
+          @if (customers().length) {
+            <select name="ocid" [(ngModel)]="orderForm.customerId" required>
+              <option value="">Select customer...</option>
+              @for (c of customers(); track c.id) {
+                <option [value]="c.id">{{ c.firstName }} {{ c.lastName }} ({{ c.email }})</option>
+              }
+            </select>
+          } @else {
+            <input name="ocid" type="text" [(ngModel)]="orderForm.customerId" required placeholder="Customer UUID" />
+          }
+        </div>
         <div class="form-field mb-1"><label>Origin *</label><input name="oor" [(ngModel)]="orderForm.origin" required placeholder="Tunis Warehouse" /></div>
         <div class="form-field mb-1"><label>Destination *</label><input name="ode" [(ngModel)]="orderForm.destination" required placeholder="Sfax Hub" /></div>
 
@@ -380,6 +392,7 @@ export class LogisticsWorkspaceComponent implements OnInit {
   readonly routeProgress = signal<RouteProgressDTO | null>(null);
   readonly stopIncidents = signal<IncidentDTO[]>([]);
   readonly drivers = signal<UserDTO[]>([]);
+  readonly customers = signal<UserDTO[]>([]);
   readonly vehicles = signal<VehicleDTO[]>([]);
 
   readonly orderDrawerOpen = signal(false);
@@ -391,7 +404,7 @@ export class LogisticsWorkspaceComponent implements OnInit {
   customerIdFilter = '';
   barcodeSearch = '';
 
-  orderForm = { customerId: 1, origin: '', destination: '' };
+  orderForm = { customerId: '', origin: '', destination: '' };
   newPackages: PackageRequest[] = [{ weight: 2.5, length: 30, width: 20, height: 15 }];
   extraPackage: PackageRequest = { weight: 1, length: 20, width: 15, height: 10 };
 
@@ -417,6 +430,13 @@ export class LogisticsWorkspaceComponent implements OnInit {
       next: (list) => {
         this.drivers.set(list);
         if (!this.assignForm.driverId && list.length) this.assignForm.driverId = list[0].id;
+      },
+      error: () => {}
+    });
+    this.usersService.findAll('CUSTOMER').subscribe({
+      next: (list) => {
+        this.customers.set(list);
+        if (!this.orderForm.customerId && list.length) this.orderForm.customerId = list[0].id;
       },
       error: () => {}
     });
@@ -479,7 +499,7 @@ export class LogisticsWorkspaceComponent implements OnInit {
   }
 
   loadOrders(): void {
-    const cid = this.customerIdFilter.trim() ? Number(this.customerIdFilter.trim()) : undefined;
+    const cid = this.customerIdFilter.trim() || undefined;
     this.ordersService.getAll(cid).subscribe({
       next: (list) => {
         this.orders.set(list);
@@ -492,7 +512,7 @@ export class LogisticsWorkspaceComponent implements OnInit {
 
   openNewOrder(): void {
     this.editingOrderId.set(null);
-    this.orderForm = { customerId: 1, origin: '', destination: '' };
+    this.orderForm = { customerId: this.customers()[0]?.id ?? '', origin: '', destination: '' };
     this.newPackages = [{ weight: 2.5, length: 30, width: 20, height: 15 }];
     this.orderDrawerOpen.set(true);
   }
@@ -510,7 +530,7 @@ export class LogisticsWorkspaceComponent implements OnInit {
   submitOrder(): void {
     const id = this.editingOrderId();
     const payload: OrderRequest = {
-      customerId: Number(this.orderForm.customerId),
+      customerId: this.orderForm.customerId.trim(),
       origin: this.orderForm.origin.trim(),
       destination: this.orderForm.destination.trim(),
       packages: this.newPackages.map((p) => ({

@@ -103,7 +103,7 @@ export interface PackageDTO {
 
 export interface ShipmentOrderDTO {
   id: number;
-  customerId: number;
+  customerId: string;
   orderDate: string;
   origin: string;
   destination: string;
@@ -120,7 +120,7 @@ export interface PackageRequest {
 }
 
 export interface OrderRequest {
-  customerId: number;
+  customerId: string;
   origin: string;
   destination: string;
   packages: PackageRequest[];

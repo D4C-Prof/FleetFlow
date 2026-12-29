@@ -39,12 +39,12 @@ import { ChainStage, ManifestChainComponent } from '../../shared/components/mani
     @if (ws.activeSection() === 'orders') {
       <section class="card">
         <div class="card-title">
-          <span>Orders for Customer #{{ ws.customerId() }} ({{ orders().length }})</span>
+          <span>Orders for Customer {{ ws.customerId() ? '(' + (ws.customerId() | slice:0:8) + '…)' : '' }} ({{ orders().length }})</span>
         </div>
         @if (orders().length === 0) {
           <div class="empty-state">
-            <strong>No orders for Customer #{{ ws.customerId() }}</strong>
-            Create a shipment or adjust the Customer ID in the topbar.
+            <strong>No orders for selected Customer</strong>
+            Select a CUSTOMER account in the topbar or submit a new shipment.
           </div>
         } @else {
           <div class="table-wrap">
@@ -170,7 +170,12 @@ export class CustomerWorkspaceComponent implements OnInit {
   }
 
   loadOrders(): void {
-    this.ordersService.getAll(this.ws.customerId()).subscribe({
+    const cid = this.ws.customerId().trim();
+    if (!cid) {
+      this.orders.set([]);
+      return;
+    }
+    this.ordersService.getAll(cid).subscribe({
       next: (list) => this.orders.set(list),
       error: (err) => this.toast.error(err, 'Failed to load orders')
     });

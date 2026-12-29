@@ -40,8 +40,8 @@
     <form (ngSubmit)="submitOrder()" #ordForm="ngForm">
       <div class="form-grid">
         <div class="form-field">
-          <label>Customer ID *</label>
-          <input name="customerId" type="number" [(ngModel)]="orderForm.customerId" required />
+          <label>Customer ID (UUID) *</label>
+          <input name="customerId" type="text" [(ngModel)]="orderForm.customerId" required placeholder="e.g. 0c31cb79-..." />
         </div>
         <div class="form-field">
           <label>Origin *</label>
@@ -161,9 +161,9 @@
     <div style="display:flex; gap:0.5rem; align-items:center;">
       <input
         [(ngModel)]="customerIdFilter"
-        type="number"
-        placeholder="Filter by Customer ID"
-        style="width:190px;"
+        type="text"
+        placeholder="Filter by Customer UUID"
+        style="width:220px;"
       />
       <button class="btn btn-sm" (click)="loadAll()">Filter</button>
     </div>

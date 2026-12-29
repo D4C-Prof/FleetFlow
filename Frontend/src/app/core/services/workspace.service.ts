@@ -1,6 +1,7 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Role, UserDTO } from '../models/fleetflow.models';
+import { AuthService } from './auth.service';
 import { UsersService } from './users.service';
 
 export type IconName =
@@ -117,6 +118,7 @@ export const ROLE_WORKSPACES: RoleWorkspaceMeta[] = [
 @Injectable({ providedIn: 'root' })
 export class WorkspaceService {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly usersService = inject(UsersService);
 
   private readonly ROLE_KEY = 'fleetflow.activeRole';
@@ -126,15 +128,21 @@ export class WorkspaceService {
   readonly activeRole = signal<Role>(this.loadStoredRole());
   readonly activeSection = signal<string>(this.defaultSectionFor(this.loadStoredRole()));
   readonly actingDriverId = signal<string>(localStorage.getItem(this.DRIVER_KEY) ?? '');
-  readonly customerId = signal<number>(Number(localStorage.getItem(this.CUSTOMER_KEY) || '1'));
+  readonly customerId = signal<string>(localStorage.getItem(this.CUSTOMER_KEY) ?? '');
   readonly driverUsers = signal<UserDTO[]>([]);
+  readonly customerUsers = signal<UserDTO[]>([]);
 
   readonly currentMeta = computed(
     () => ROLE_WORKSPACES.find((w) => w.role === this.activeRole()) ?? ROLE_WORKSPACES[1]
   );
 
   constructor() {
-    this.refreshDriversList();
+    effect(() => {
+      if (this.auth.isAuthenticated()) {
+        this.refreshDriversList();
+        this.refreshCustomersList();
+      }
+    });
   }
 
   refreshDriversList(): void {
@@ -143,6 +151,18 @@ export class WorkspaceService {
         this.driverUsers.set(list);
         if (!this.actingDriverId() && list.length) {
           this.setActingDriver(list[0].id);
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  refreshCustomersList(): void {
+    this.usersService.findAll('CUSTOMER').subscribe({
+      next: (list) => {
+        this.customerUsers.set(list);
+        if (!this.customerId() && list.length) {
+          this.setCustomerId(list[0].id);
         }
       },
       error: () => {}
@@ -177,10 +197,10 @@ export class WorkspaceService {
     localStorage.setItem(this.DRIVER_KEY, driverId);
   }
 
-  setCustomerId(id: number): void {
-    const safe = Number.isFinite(id) && id > 0 ? Math.floor(id) : 1;
+  setCustomerId(id: string): void {
+    const safe = id.trim();
     this.customerId.set(safe);
-    localStorage.setItem(this.CUSTOMER_KEY, String(safe));
+    localStorage.setItem(this.CUSTOMER_KEY, safe);
   }
 
   private loadStoredRole(): Role {

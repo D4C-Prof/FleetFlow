@@ -34,7 +34,7 @@ class ExternalServicesTest {
     }
 
     private static OrderDTO order(String status) {
-        return new OrderDTO(1L, 1L, "Tunis", "Sfax", status, 2.0);
+        return new OrderDTO(1L, UUID.randomUUID(), "Tunis", "Sfax", status, 2.0);
     }
 
     @Test

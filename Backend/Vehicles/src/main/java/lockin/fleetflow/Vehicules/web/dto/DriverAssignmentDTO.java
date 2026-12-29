@@ -18,8 +18,8 @@ import java.time.LocalDateTime;
 public class DriverAssignmentDTO {
 
     private long idDriAss;
-    private long idDriver;
-    private long idVehicle;
+    private String idDriver;
+    private String idVehicle;
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private String status;
